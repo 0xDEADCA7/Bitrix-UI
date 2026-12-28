@@ -56,6 +56,7 @@ impl DropdownStyle {
     }
 
     /// Opt in to animating the chevron with the theme's toggle timing.
+    // Grouping these arguments would break existing public callers of show_with_chevron.
     #[allow(clippy::too_many_arguments)]
     pub fn show_with_chevron(
         self,
