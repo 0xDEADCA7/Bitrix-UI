@@ -14,3 +14,11 @@ qrcode = { version = "0.15", default-features = false }
 shadcn-egui-core = "0.12"
 shadcn-egui-font-geist = "0.12"
 unicode-segmentation = "1"
+
+[dev-dependencies]
+cpu-time = "1"
+stats_alloc = "0.1"
+
+[[bench]]
+name = "widgets"
+harness = false
