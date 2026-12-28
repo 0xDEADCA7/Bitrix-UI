@@ -19,6 +19,7 @@ mod qr;
 mod theme;
 mod transfer;
 mod typography;
+mod window;
 pub use assets::*;
 pub use buttons::*;
 pub use controls::*;
@@ -29,6 +30,7 @@ pub use qr::Qr;
 pub use theme::*;
 pub use transfer::*;
 pub use typography::{Text, TextLayout, text};
+pub use window::WindowFrame;
 
 pub const BG: Color32 = Color32::from_rgb(10, 10, 10);
 pub const SURFACE: Color32 = Color32::from_rgb(22, 22, 22);

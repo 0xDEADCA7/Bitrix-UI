@@ -8,6 +8,7 @@ use std::sync::{
 
 #[derive(Default)]
 pub struct Capture {
+    demo: super::Demo,
     gallery: gallery::Gallery,
     index: Arc<AtomicUsize>,
     sent: Option<usize>,
@@ -49,13 +50,23 @@ impl eframe::App for Capture {
             return;
         }
         let i = self.index.load(Ordering::Acquire);
-        let Some(&name) = legacy::NAMES.iter().chain(gallery::NEW).nth(i) else {
+        let pages = ["Signal", "Process", "Catalog"];
+        let Some(&name) = legacy::NAMES
+            .iter()
+            .chain(gallery::NEW)
+            .chain(&pages)
+            .nth(i)
+        else {
             ctx.send_viewport_cmd(ViewportCommand::Close);
             return;
         };
 
         ui.painter().rect_filled(ui.max_rect(), 0, BG);
-        let h = if i < legacy::NAMES.len() {
+        let h = if let Some(page) = pages.iter().position(|&n| n == name) {
+            self.demo.tab = page;
+            self.demo.window(ui);
+            H - 2. * X
+        } else if i < legacy::NAMES.len() {
             let h = legacy::height(name);
             self.sample.draw(ui, name, rect(X, X, FULL, h));
             h

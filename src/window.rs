@@ -1,0 +1,237 @@
+//! Opt-in client decorations. Movement, resizing and snapping belong to the window manager.
+use crate::{FrameStyle, Icon, Theme, focus, hit, icon_button, mark, text};
+use egui::{
+    Align2, CursorIcon, PointerButton, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder,
+    ViewportBuilder, ViewportCommand, pos2, vec2, viewport::ResizeDirection,
+};
+
+#[must_use]
+pub struct WindowFrame<'a> {
+    title: &'a str,
+    style: FrameStyle,
+    labels: [&'a str; 4],
+    resizable: bool,
+}
+impl<'a> WindowFrame<'a> {
+    pub fn new(title: &'a str) -> Self {
+        Self {
+            title,
+            style: FrameStyle::default(),
+            labels: ["Свернуть", "Развернуть", "Восстановить", "Закрыть"],
+            resizable: true,
+        }
+    }
+
+    pub fn style(mut self, style: FrameStyle) -> Self {
+        self.style = style;
+        self
+    }
+    /// Minimize, maximize, restore and close, in this order.
+    pub fn labels(mut self, labels: [&'a str; 4]) -> Self {
+        self.labels = labels;
+        self
+    }
+
+    /// Pass `false` for a window of a fixed size, like Bitrix Shift itself. It has no maximize
+    /// button and no resize edges. Turn off resizing in the viewport builder as well.
+    pub fn resizable(mut self, resizable: bool) -> Self {
+        self.resizable = resizable;
+        self
+    }
+
+    /// Apply to the root viewport at creation. Use a transparent renderer clear color.
+    pub fn viewport(builder: ViewportBuilder) -> ViewportBuilder {
+        builder
+            .with_decorations(false)
+            .with_transparent(true)
+            .with_resizable(true)
+            .with_maximize_button(true)
+            .with_minimize_button(true)
+    }
+
+    /// Call once at the root of the native viewport, before adding any other UI.
+    pub fn show<R>(self, ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> R {
+        let t = Theme::current(ui.ctx());
+        let bounds = ui.max_rect();
+        let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+        let s = self.style;
+        let radius = if maximized { 0 } else { s.radius };
+        ui.painter().rect_filled(bounds, radius, t.background);
+        if !maximized {
+            ui.painter().rect_stroke(
+                bounds,
+                radius,
+                Stroke::new(s.border, t.raised),
+                StrokeKind::Inside,
+            );
+        }
+        let mut header = bounds;
+        header.set_height(s.header.min(bounds.height()));
+        self.header(ui, header, &t, maximized);
+        let mut area = bounds.shrink(s.padding);
+        area.set_top(header.bottom());
+        let mut content = ui.new_child(UiBuilder::new().id_salt("bitrix-content").max_rect(area));
+        content.set_clip_rect(area.expand(s.edge).intersect(ui.clip_rect()));
+        let result = body(&mut content);
+        if self.resizable && !maximized {
+            self.resize_handles(ui, bounds);
+        }
+        result
+    }
+
+    fn header(&self, ui: &Ui, area: Rect, t: &Theme, maximized: bool) {
+        let s = self.style;
+        let center = area.left_center();
+        let logo = Rect::from_center_size(
+            center + vec2(s.padding + s.mark / 2., 0.),
+            egui::Vec2::splat(s.mark),
+        );
+        mark(ui.painter(), logo);
+        let button = |index: f32| {
+            Rect::from_center_size(
+                area.right_center() - vec2(s.right + (index + 0.5) * s.button, 0.),
+                egui::Vec2::splat(s.button),
+            )
+        };
+        let minimize = button(if self.resizable { 2. } else { 1. });
+        let at = logo.right_center() + vec2(s.title_gap, 0.);
+        text(self.title)
+            .size(s.title_size)
+            .weight(s.weight)
+            .color(t.text)
+            .width((minimize.left() - at.x - s.edge).max(0.))
+            .at(ui.painter(), at, Align2::LEFT_CENTER);
+        let mut title = area;
+        title.set_right(minimize.left());
+        // Bare senses, here and on the edges: invisible areas must not become Tab stops.
+        let drag = ui.interact(
+            title,
+            ui.make_persistent_id("bitrix-title"),
+            Sense::CLICK | Sense::DRAG,
+        );
+        if self.resizable && drag.double_clicked_by(PointerButton::Primary) {
+            ui.ctx()
+                .send_viewport_cmd(ViewportCommand::Maximized(!maximized));
+        } else if drag.drag_started_by(PointerButton::Primary) {
+            ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
+        }
+
+        if icon_button(
+            ui,
+            minimize,
+            Icon::Minimize,
+            self.labels[0],
+            t.background,
+            t.muted,
+        ) {
+            ui.ctx().send_viewport_cmd(ViewportCommand::Minimized(true));
+        }
+        if self.resizable {
+            self.maximize(ui, button(1.), t, maximized);
+        }
+        if icon_button(
+            ui,
+            button(0.),
+            Icon::Close,
+            self.labels[3],
+            t.background,
+            t.muted,
+        ) {
+            ui.ctx().send_viewport_cmd(ViewportCommand::Close);
+        }
+    }
+
+    fn maximize(&self, ui: &Ui, r: Rect, t: &Theme, maximized: bool) {
+        let label = self.labels[if maximized { 2 } else { 1 }];
+        let response = hit(ui, "bitrix-maximize", r, label, true);
+        let s = self.style;
+        let hover = crate::Effects::current(ui.ctx()).hover.toggle(
+            ui.ctx(),
+            response.id.with("hover"),
+            response.hovered(),
+            t.motion.hover,
+        );
+        let fill = t.background.lerp_to_gamma(t.raised, hover);
+        let stroke = Stroke::new(s.glyph_stroke, t.muted.lerp_to_gamma(t.text, hover));
+        let p = ui.painter();
+        p.rect_filled(r, s.button_radius, fill);
+        let mut square = Rect::from_center_size(r.center(), egui::Vec2::splat(s.glyph));
+        if maximized {
+            let offset = vec2(s.offset, -s.offset) / 2.;
+            square = square.shrink(s.offset / 2.);
+            p.rect_stroke(
+                square.translate(offset),
+                s.glyph_radius,
+                stroke,
+                StrokeKind::Middle,
+            );
+            square = square.translate(-offset);
+            p.rect_filled(square, s.glyph_radius, fill);
+        }
+        p.rect_stroke(square, s.glyph_radius, stroke, StrokeKind::Middle);
+        focus(ui, &response, s.button_radius);
+        if response.on_hover_text(label).clicked() {
+            ui.ctx()
+                .send_viewport_cmd(ViewportCommand::Maximized(!maximized));
+        }
+    }
+
+    fn resize_handles(&self, ui: &Ui, r: Rect) {
+        use ResizeDirection::*;
+        let s = self.style;
+        let (x, y, right, bottom) = (r.left(), r.top(), r.right(), r.bottom());
+        let corner = s.corner.min(r.width() / 2.).min(r.height() / 2.);
+        let edge = s.edge.min(corner);
+        let zone = |a, b, c, d| Rect::from_min_max(pos2(a, b), pos2(c, d));
+        let handles = [
+            (
+                North,
+                CursorIcon::ResizeVertical,
+                zone(x + corner, y, right - corner, y + edge),
+            ),
+            (
+                South,
+                CursorIcon::ResizeVertical,
+                zone(x + corner, bottom - edge, right - corner, bottom),
+            ),
+            (
+                West,
+                CursorIcon::ResizeHorizontal,
+                zone(x, y + corner, x + edge, bottom - corner),
+            ),
+            (
+                East,
+                CursorIcon::ResizeHorizontal,
+                zone(right - edge, y + corner, right, bottom - corner),
+            ),
+            (
+                NorthWest,
+                CursorIcon::ResizeNwSe,
+                zone(x, y, x + corner, y + corner),
+            ),
+            (
+                SouthEast,
+                CursorIcon::ResizeNwSe,
+                zone(right - corner, bottom - corner, right, bottom),
+            ),
+            (
+                NorthEast,
+                CursorIcon::ResizeNeSw,
+                zone(right - corner, y, right, y + corner),
+            ),
+            (
+                SouthWest,
+                CursorIcon::ResizeNeSw,
+                zone(x, bottom - corner, x + corner, bottom),
+            ),
+        ];
+        for (dir, cursor, area) in handles {
+            let id = ui.make_persistent_id(("bitrix-edge", dir as u8));
+            let handle = ui.interact(area, id, Sense::DRAG).on_hover_cursor(cursor);
+            if handle.drag_started_by(PointerButton::Primary) {
+                ui.ctx()
+                    .send_viewport_cmd(ViewportCommand::BeginResize(dir));
+            }
+        }
+    }
+}

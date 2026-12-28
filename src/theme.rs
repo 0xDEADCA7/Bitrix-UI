@@ -307,3 +307,48 @@ pub(crate) const DIGIT_ADVANCE: f32 = 0.68;
 /// Relative line lengths of the loading portrait.
 pub(crate) const TITLE_FILL: f32 = 0.56;
 pub(crate) const DETAIL_FILL: f32 = 0.82;
+
+/// Geometry of the optional Shift-style native frame, in egui points.
+#[derive(Clone, Copy, Debug)]
+pub struct FrameStyle {
+    pub radius: u8,
+    pub border: f32,
+    pub padding: f32,
+    pub header: f32,
+    pub mark: f32,
+    pub title_gap: f32,
+    pub title_size: f32,
+    pub weight: f32,
+    pub button: f32,
+    pub button_radius: u8,
+    pub right: f32,
+    pub glyph: f32,
+    pub glyph_stroke: f32,
+    pub glyph_radius: u8,
+    pub offset: f32,
+    pub edge: f32,
+    pub corner: f32,
+}
+impl Default for FrameStyle {
+    fn default() -> Self {
+        Self {
+            radius: 28,
+            border: 1.,
+            padding: crate::X,
+            header: 56.,
+            mark: 22.,
+            title_gap: 20.,
+            title_size: 15.,
+            weight: 500.,
+            button: 36.,
+            button_radius: 12,
+            right: 16.,
+            glyph: 11.,
+            glyph_stroke: 1.5,
+            glyph_radius: 2,
+            offset: 3.,
+            edge: 6.,
+            corner: 16.,
+        }
+    }
+}

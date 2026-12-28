@@ -1,0 +1,167 @@
+use bitrix_ui::*;
+use egui::{
+    Context, Event, Id, Key, Modifiers, PointerButton, RawInput, Shape, ViewportCommand,
+    ViewportId, pos2, viewport::ResizeDirection,
+};
+use std::collections::HashSet;
+
+/// A window of the size of Bitrix Shift, driven without a real display.
+struct Window {
+    ctx: Context,
+    time: f64,
+    maximized: bool,
+    resizable: bool,
+    focused: Option<Id>,
+    texts: Vec<f32>,
+}
+impl Window {
+    fn new() -> Self {
+        let mut window = Self {
+            ctx: Context::default(),
+            time: 0.,
+            maximized: false,
+            resizable: true,
+            focused: None,
+            texts: vec![],
+        };
+        window.frame(vec![]);
+        window
+    }
+    fn frame(&mut self, events: Vec<Event>) -> Vec<ViewportCommand> {
+        self.time += 0.05;
+        let mut input = RawInput {
+            screen_rect: Some(rect(0., 0., W, H)),
+            time: Some(self.time),
+            events,
+            ..Default::default()
+        };
+        let viewport = input.viewports.entry(ViewportId::ROOT).or_default();
+        viewport.maximized = Some(self.maximized);
+        let resizable = self.resizable;
+        let mut output = self.ctx.run_ui(input, |ui| {
+            WindowFrame::new("Bitrix")
+                .resizable(resizable)
+                .show(ui, |_| {});
+        });
+        output.textures_delta.clear();
+        self.focused = self.ctx.memory(|m| m.focused());
+        self.texts = output
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                Shape::Text(t) => Some(t.pos.x),
+                _ => None,
+            })
+            .collect();
+        output.viewport_output[&ViewportId::ROOT].commands.clone()
+    }
+    fn button(&mut self, x: f32, y: f32, pressed: bool) -> Vec<ViewportCommand> {
+        let pos = pos2(x, y);
+        self.frame(vec![
+            Event::PointerMoved(pos),
+            Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            },
+        ])
+    }
+    fn click(&mut self, x: f32, y: f32) -> Vec<ViewportCommand> {
+        let mut commands = self.button(x, y, true);
+        commands.extend(self.button(x, y, false));
+        commands
+    }
+}
+
+// Buttons are 36 points wide and end 16 points before the edge, as in Bitrix Shift.
+const CLOSE: f32 = W - 16. - 18.;
+const MIDDLE: f32 = CLOSE - 36.;
+const LEFT: f32 = MIDDLE - 36.;
+const ROW: f32 = 28.;
+
+#[test]
+fn buttons_send_window_commands() {
+    use ViewportCommand::*;
+    let mut window = Window::new();
+    assert_eq!(window.click(CLOSE, ROW), [Close]);
+    assert_eq!(window.click(MIDDLE, ROW), [Maximized(true)]);
+    assert_eq!(window.click(LEFT, ROW), [Minimized(true)]);
+    window.maximized = true;
+    assert_eq!(window.click(MIDDLE, ROW), [Maximized(false)]);
+}
+
+#[test]
+fn title_moves_on_drag_and_toggles_on_double_click() {
+    use ViewportCommand::*;
+    let mut window = Window::new();
+    assert!(window.click(200., ROW).is_empty());
+    assert_eq!(window.click(200., ROW), [Maximized(true)]);
+    window.time += 5.;
+    window.button(200., ROW, true);
+    let drag = window.frame(vec![Event::PointerMoved(pos2(230., 40.))]);
+    assert_eq!(drag, [StartDrag]);
+}
+
+#[test]
+fn every_edge_and_corner_resizes_until_maximized() {
+    use ResizeDirection::*;
+    let zones = [
+        (North, W / 2., 1.),
+        (South, W / 2., H - 1.),
+        (West, 1., H / 2.),
+        (East, W - 1., H / 2.),
+        (NorthWest, 8., 8.),
+        (NorthEast, W - 8., 8.),
+        (SouthWest, 8., H - 8.),
+        (SouthEast, W - 8., H - 8.),
+    ];
+    for (direction, x, y) in zones {
+        let mut window = Window::new();
+        let commands = window.button(x, y, true);
+        assert_eq!(commands, [ViewportCommand::BeginResize(direction)]);
+        for (maximized, resizable) in [(true, true), (false, false)] {
+            let mut window = Window::new();
+            (window.maximized, window.resizable) = (maximized, resizable);
+            window.frame(vec![]);
+            assert!(window.button(x, y, true).is_empty());
+        }
+    }
+}
+
+#[test]
+fn fixed_window_has_only_minimize_and_close() {
+    use ViewportCommand::*;
+    let mut window = Window::new();
+    window.resizable = false;
+    window.frame(vec![]);
+    assert_eq!(window.click(CLOSE, ROW), [Close]);
+    assert_eq!(window.click(MIDDLE, ROW), [Minimized(true)]);
+    assert!(window.click(LEFT, ROW).is_empty());
+    assert!(window.click(LEFT, ROW).is_empty());
+}
+
+#[test]
+fn title_starts_where_shift_places_its_first_tab() {
+    assert_eq!(Window::new().texts, [66.]);
+}
+
+#[test]
+fn tab_key_visits_only_the_three_buttons() {
+    let mut window = Window::new();
+    let mut stops = vec![];
+    for _ in 0..6 {
+        window.frame(vec![Event::Key {
+            key: Key::Tab,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }]);
+        window.frame(vec![]);
+        stops.push(window.focused);
+    }
+    assert!(stops.iter().all(Option::is_some));
+    let unique: HashSet<_> = stops.into_iter().collect();
+    assert_eq!(unique.len(), 3);
+}

@@ -58,13 +58,19 @@ impl Demo {
                 _ => self.catalog(ui),
             });
     }
+
+    fn window(&mut self, ui: &mut Ui) {
+        WindowFrame::new("Bitrix UI").show(ui, |ui| {
+            self.content(ui);
+        });
+    }
 }
 impl eframe::App for Demo {
+    fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] {
+        [0.; 4]
+    }
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
-        egui::Frame::NONE
-            .fill(BG)
-            .inner_margin(X)
-            .show(ui, |ui| self.content(ui));
+        self.window(ui);
     }
 }
 fn main() -> eframe::Result {
@@ -75,7 +81,7 @@ fn main() -> eframe::Result {
     let viewport = if capture {
         viewport.with_resizable(false)
     } else {
-        viewport.with_min_inner_size([W, FULL])
+        WindowFrame::viewport(viewport.with_min_inner_size([W, FULL]))
     };
     let options = eframe::NativeOptions {
         viewport,
