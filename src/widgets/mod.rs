@@ -2,12 +2,14 @@
 mod avatar;
 mod collection;
 mod fields;
+mod pin;
 mod table;
 mod tabs;
 
 pub use avatar::*;
 pub use collection::*;
 pub use fields::*;
+pub use pin::*;
 pub use table::*;
 pub(crate) use tabs::indexed_tabs;
 pub use tabs::*;

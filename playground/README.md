@@ -6,6 +6,8 @@ A static page that runs the library in the browser. `src/lib.rs` draws the compo
 
 The landing page combines the new components into a responsive [team directory](src/directory.rs). Click a column to sort, Shift-click another for a tie-breaker, or filter by name, role and favorites. The avatar page accepts a local image for the lifetime of the preview. Rendering stays in the browser.
 
+Under Sharing, open PIN pad, PIN input or Numeric keypad to try the reusable widgets. The Pairing example uses the default `PinPad` from Bitrix Shift. Enter sample digits only. Completion and cancellation update the gallery status locally.
+
 ## Run locally
 
 Install the build tools once. The wasm-bindgen version has to match the one in `Cargo.toml`.

@@ -30,6 +30,18 @@ const controls = (w,h,withText=true,interactive=true,fontSize=15) => [
 const control = (key,p) => `Control::new("${key}", ${box(p.width,p.height)})\n    .style(ControlStyle { radius: ${p.radius}, size: ${f(p.size ?? 15)}, ..Default::default() })${p.disabled ? '\n    .enabled(false)' : ''}\n    `;
 const side = range('side','Side',392,140,392);
 const panel = p => box(p.side,p.side);
+const pinOptions = () => [range('count','Digits',6,4,10,1,''),flag('mask','Mask digits',false)];
+const keyOptions = () => [
+  range('radius','Key radius',24,0,42),range('size','Digit size',28,16,40),
+  range('gap','Key spacing',12,0,12),flag('busy','Checking',false)
+];
+const pinStyle = p => `PinStyle { count: ${p.count}, mask: ${p.mask ? "Some('•')" : "None"}, ..Default::default() }`;
+const keypadStyle = p => `KeypadStyle { radius: ${p.radius}, digit_size: ${f(p.size)}, gap: ${f(p.gap)}, ..Default::default() }`;
+const pinResult = `if result.cancelled {
+    pin.clear();
+} else if result.completed {
+    // Ask your application to verify the code.
+}`;
 const groups = {
   Workspace: [
     ['directory','Team directory',[
@@ -128,6 +140,34 @@ const groups = {
       p => `mark(ui.painter(), ${box(p.size, p.size)});`],
   ],
   Sharing: [
+    ['pin-pad','PIN pad',[
+      ...pinOptions(),...keyOptions(),range('spacing','Field to keypad',80,8,80),
+      flag('error','Show error',false),word('title','Title','Введите PIN-код'),
+      word('hint','Hint','Его знает отправитель'),word('cancel','Cancel label','Отмена')],
+      p => `// Keep pin: String in your application state.
+let result = PinPad::new("code", &mut pin)
+    .labels(PinLabels { title: ${str(p.title)}, hint: ${str(p.hint)}, cancel: ${str(p.cancel)}, ..Default::default() })
+    .input_style(${pinStyle(p)})
+    .keypad_style(${keypadStyle(p)})
+    .spacing(${f(p.spacing)}).busy(${p.busy})
+    .error(${p.error?'Some("Неверный PIN-код")':'None'})
+    .show(ui);
+${pinResult}`],
+    ['pin-input','PIN input',pinOptions(),
+      p => `// Keep pin: String in your application state.
+let result = PinInput::new("code", &mut pin)
+    .style(${pinStyle(p)}).autofocus(true).show(ui);
+${pinResult}`],
+    ['numeric-keypad','Numeric keypad',keyOptions(),
+      p => `let keys = NumericKeypad::new("numbers")
+    .style(${keypadStyle(p)}).busy(${p.busy}).show(ui);
+if let Some(action) = keys.action {
+    match action {
+        KeypadAction::Digit(_digit) => { /* append */ }
+        KeypadAction::Backspace => { /* delete */ }
+        KeypadAction::Cancel => { /* cancel */ }
+    }
+}`],
     ['pin-cells','PIN cells',[word('digits','Digits','427'),flag('active','Active',true),flag('mask','Mask preview',false),range('count','Cells',6,4,10,1,''),range('gap','Gap',8,0,14),range('width','Width',392,160,392),range('height','Height',58,32,72)],
       p => `PinStyle { count: ${p.count}, gap: ${f(p.gap)}, mask: ${p.mask ? "Some('•')" : "None"}, ..Default::default() }\n    .paint(ui.painter(), ${box(p.width,p.height)}, ${str(p.digits)}, ${p.active});`],
     ['qr-code', 'QR code', [word('link', 'Link', REPO),side],
@@ -157,7 +197,7 @@ for (const [group, items] of Object.entries(groups)) {
   }
 }
 
-const SHORT = ['avatar','avatar-group','favorite','identity','search','chip','pagination','skeleton','empty-state','checkbox','radio','text-field','tabs','slider','badge','bar','spinner','button', 'icon-button', 'switch', 'choice', 'pin-cells'];
+const SHORT = ['pin-input','avatar','avatar-group','favorite','identity','search','chip','pagination','skeleton','empty-state','checkbox','radio','text-field','tabs','slider','badge','bar','spinner','button', 'icon-button', 'switch', 'choice', 'pin-cells'];
 let gallery, page, values, editors, clicks;
 let photoGeneration=0, hasPhoto=false;
 function resetPhoto(id) {
@@ -202,7 +242,7 @@ const colorful=$('#colorful'), face=$('#font'), pack=$('#pack'), ease=$('#ease')
 const motion = $('#motion'), still = matchMedia('(prefers-reduced-motion: reduce)');
 
 // `use` lines for the names a snippet mentions.
-const UI = ['DetailPalette','Table','Column','Avatar','AvatarGroup','Presence','Identity','Favorite','Search','Chip','Sort','SortHeader','Page','Pagination','VirtualList','EmptyState','Skeleton','Tab','Tabs','TabVariant','Tokens','DropdownStyle','Control','ControlStyle','SwitchStyle','PinStyle','switch_in','waiting_in','done_in','failed_in','progress_in','Easing','Effects','Typeface','IconSet','ButtonStyle', 'Icon', 'Kind', 'Motion', 'Qr', 'TEXT', 'Theme', 'button', 'choice', 'done', 'dropdown', 'failed', 'icon', 'icon_button', 'mark', 'rect', 'row', 'scroll_style', 'square', 'styled_button', 'switch', 'text', 'waiting'];
+const UI = ['PinInput','PinPad','PinLabels','NumericKeypad','KeypadStyle','KeypadAction','DetailPalette','Table','Column','Avatar','AvatarGroup','Presence','Identity','Favorite','Search','Chip','Sort','SortHeader','Page','Pagination','VirtualList','EmptyState','Skeleton','Tab','Tabs','TabVariant','Tokens','DropdownStyle','Control','ControlStyle','SwitchStyle','PinStyle','switch_in','waiting_in','done_in','failed_in','progress_in','Easing','Effects','Typeface','IconSet','ButtonStyle', 'Icon', 'Kind', 'Motion', 'Qr', 'TEXT', 'Theme', 'button', 'choice', 'done', 'dropdown', 'failed', 'icon', 'icon_button', 'mark', 'rect', 'row', 'scroll_style', 'square', 'styled_button', 'switch', 'text', 'waiting'];
 const EGUI = ['vec2','Align2', 'Color32', 'FontFamily', 'ScrollArea', 'pos2'];
 function snippet() {
   const setup = [];
@@ -244,6 +284,7 @@ function change(name, value) {
 }
 // The component changed one of its own values.
 function report(name, value) {
+  if (name === 'event' && !value) { $('#event').textContent = ''; clicks = 0; return; }
   if (name === 'event') { $('#event').textContent = `${value} ×${++clicks}`; return; }
   values[name] = typeof values[name] === 'boolean' ? value === 'true' : value;
   refresh();
@@ -278,7 +319,7 @@ function editor(prop) {
   input.oninput = () => {
     let value = kind === 'flag' ? input.checked : input.value;
     if (name === 'digits') value = input.value = value.replace(/\D/g, '').slice(0, +values.count);
-    if (name === 'count') change('digits', values.digits.slice(0,+value));
+    if (name === 'count' && 'digits' in values) change('digits', values.digits.slice(0,+value));
     if (name === 'options') {
       // Unique, non-empty names: the menu tells its items apart by label.
       const all = [...new Set(value.split(',').map(s => s.trim()).filter(Boolean))].slice(0, 40);
@@ -306,8 +347,13 @@ function open() {
   page = pages.get(id);
   resetPhoto(id);
   $('main').classList.toggle('directory',id==='directory');
-  $('#usage').hidden = !['directory','sort','large-list','tabs','search'].includes(id);
+  $('main').classList.toggle('pin-screen',id==='pin-pad'||id==='pairing');
+  $('#usage').hidden = !['pin-input','pin-pad','numeric-keypad','pairing','directory','sort','large-list','tabs','search'].includes(id);
   $('#usage').textContent = ({
+    'pin-pad':'Use sample digits only. Type, paste or tap the keypad. The demo clears the field on Cancel.',
+    'pin-input':'Click the field to type or paste sample digits. Backspace removes the last digit.',
+    'numeric-keypad':'Press a key to emit a digit, backspace or cancel action.',
+    pairing:'Bitrix Shift · This example uses the PIN pad component. Use sample digits only.',
     directory:'Click a column to sort. Shift-click another to break ties. Star a member to keep them in Starred.',
     sort:'Click a heading to sort, reverse or reset. Shift-click the other heading to add a secondary sort.',
     'large-list':'Scroll through the records. The row builder runs only for the visible range and a small buffer.',
@@ -329,6 +375,9 @@ function open() {
   $('.code').hidden = !page.code;
   $('#source').hidden = !!page.code;
   gallery?.show(id);
+  if (gallery && ['pairing','pin-pad','pin-input'].includes(id)) {
+    $('canvas').focus({preventScroll:true});
+  }
   for (const [name, value] of Object.entries(values)) gallery?.set(name, String(value));
   theme();
 }

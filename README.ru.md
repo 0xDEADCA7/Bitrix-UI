@@ -98,6 +98,7 @@ fn main() -> eframe::Result {
 | [Кнопки-иконки, 17 векторных иконок](https://0xdeadca7.github.io/Bitrix-UI/#icon-button) | `icon_button`, `icon` |
 | [Переключатель, выбор из двух](https://0xdeadca7.github.io/Bitrix-UI/#switch) | `switch`, `choice` |
 | [Выпадающий список с управлением с клавиатуры](https://0xdeadca7.github.io/Bitrix-UI/#dropdown) | `dropdown` |
+| [Ввод PIN-кода и цифровая клавиатура](GUIDE.md#pin-input-and-keypad) | `PinPad`, `PinInput`, `NumericKeypad` |
 | [Шесть ячеек PIN-кода](https://0xdeadca7.github.io/Bitrix-UI/#pin-cells) | `pin_cells` |
 | [QR-код со скруглёнными модулями](https://0xdeadca7.github.io/Bitrix-UI/#qr-code) | `Qr` |
 | [Состояния передачи](https://0xdeadca7.github.io/Bitrix-UI/#progress) | `waiting`, `progress`, `done`, `failed` |
@@ -110,6 +111,20 @@ fn main() -> eframe::Result {
 [Демо-страница](https://0xdeadca7.github.io/Bitrix-UI/) запускает тот же код на Rust прямо в браузере через WebAssembly. У каждого компонента своя страница: меняйте свойства и копируйте готовый вызов на Rust.
 
 <a href="https://0xdeadca7.github.io/Bitrix-UI/"><img width="100%" alt="Демо: список компонентов, живой просмотр и настройки темы" src="docs/playground.png"></a>
+
+## Ввод PIN-кода
+
+[Готовый экран из Bitrix Shift](src/widgets/pin.rs) подключается одной строкой. Храните `pin` в состоянии приложения как `String`, чтобы сохранить ведущие нули.
+
+```rust
+ui.add(bitrix_ui::PinPad::new("pairing", &mut self.pin));
+```
+
+Для обработки событий вызовите `.show(ui)` вместо `ui.add`. Флаг `completed` срабатывает при вводе последней цифры, `cancelled` сообщает об отмене. Приложение само проверяет и очищает код. При `.busy(true)` ввод блокируется, кнопка «Отмена» остаётся доступной.
+
+Для собственного экрана используйте `PinInput` и `NumericKeypad` по отдельности. `PinStyle` задаёт длину и маску, `KeypadStyle` управляет размерами и скруглениями клавиш, `PinLabels` хранит подписи. [Примеры на Rust](GUIDE.md#pin-input-and-keypad)
+
+<img width="312" alt="Ввод PIN-кода с шестью ячейками, цифровой клавиатурой, отменой и удалением" src="docs/pin-pad.png">
 
 ## Темы
 

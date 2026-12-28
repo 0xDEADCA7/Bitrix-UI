@@ -166,7 +166,7 @@ fn choose(ui: &egui::Ui, selected: &mut usize) -> bool {
 ## 5. Reuse transfer visuals
 
 - `waiting`, `done`, `failed` and `progress` paint at x = 24, y = 56. Pass a finite fraction between 0 and 1 to `progress`. The label and mosaic use the same clamped input. NaN maps to zero.
-- `pin_cells` displays up to six ASCII digits. Handle keyboard input, paste and submission in the host.
+- `pin_cells` displays up to six digits. For interactive entry see [PIN input and keypad](#pin-input-and-keypad).
 - `Qr::new` returns `None` if encoding fails. Offer a copyable link in that case. Use `is_for` to check a cached code. The symbol scales with the smaller side of the plate, preserving its original 312/392 ratio. Small or dense codes may become unreadable. Check at the target screen scale.
 - `choice` takes two widths and a right-center anchor. Allow another 6 points for the container and 38 points of height. A true value selects the right option.
 
@@ -332,3 +332,55 @@ fn files(ui: &mut egui::Ui, files: &[File], order: &mut Sort<u8>, page: &mut Pag
 ```
 
 `Table` and `VirtualList` use fixed row heights and clip each cell. The rendering callback runs for the visible range plus a small buffer. Filtering still scans the source and sorting still compares the matches. For large inputs cache ordered row indices in the host and recompute them when data, filters or sort keys change.
+
+## PIN input and keypad
+
+`PinPad` combines the input, optional heading and 3 × 4 keypad from Bitrix Shift. The default width is 392 points and the height is 617. Narrower layouts scale down. Use `.header(false)` when the screen already has a title. Use `.spacing(24.0)` to reduce the gap between the field and the keypad.
+
+Keep one `String` per code in the host. For simple editing use `ui.add(PinPad::new("pair", &mut self.pin))`. The `.show(ui)` form also returns one-frame completion and cancellation events.
+
+```rust
+use bitrix_ui::PinPad;
+
+fn pairing(ui: &mut egui::Ui, pin: &mut String, busy: bool, error: Option<&str>) -> bool {
+    let result = PinPad::new("pair", pin).busy(busy).error(error).show(ui);
+    if result.cancelled {
+        pin.clear();
+        // Cancel the host operation here.
+    }
+    result.completed
+}
+```
+
+Completion means that an edit filled the last cell. The host checks the code and decides whether to close the screen. Set `.busy(true)` during a check to block input while keeping Cancel available. Clear a rejected value once in the host when the error arrives. Passing an error to the widget only changes the hint. Cancel leaves the caller's value intact until the caller handles it.
+
+`PinInput` works independently. It preserves leading zeros, accepts ASCII digits and paste, and supports Backspace. Its length is clamped to 1–64. The input requests focus on click or Tab. The full pad also requests focus on first appearance if available. Use `.autofocus(false)` to opt out. Use unique keys when displaying multiple fields.
+
+```rust
+use bitrix_ui::{PinInput, PinStyle};
+
+fn field(ui: &mut egui::Ui, pin: &mut String) {
+    let style = PinStyle { count: 4, mask: Some('•'), ..Default::default() };
+    ui.add(PinInput::new("code", pin).label("Access code").style(style));
+}
+```
+
+`NumericKeypad` is independent of the field and emits one action per activation. The host can route the actions to any model. The same label and style overrides work on `PinPad` via `.labels(...)`, `.keypad_style(...)` and `.input_style(...)`.
+
+```rust
+use bitrix_ui::{KeypadAction, KeypadStyle, NumericKeypad, PinLabels};
+
+fn keys(ui: &mut egui::Ui, code: &mut String) {
+    let labels = PinLabels { cancel: "Cancel", backspace: "Delete digit", ..Default::default() };
+    let style = KeypadStyle { row_height: 56.0, gap: 8.0, ..Default::default() };
+    let result = NumericKeypad::new("keys").labels(labels).style(style).show(ui);
+    match result.action {
+        Some(KeypadAction::Digit(c)) if code.len() < 6 => code.push(c),
+        Some(KeypadAction::Backspace) => { code.pop(); }
+        Some(KeypadAction::Cancel) => code.clear(),
+        _ => {}
+    }
+}
+```
+
+The preview uses sample data. Entered digits stay inside the Rust demo state and are omitted from generated snippets. Masking affects rendering only.

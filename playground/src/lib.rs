@@ -172,7 +172,7 @@ impl Demo {
             mode: false,
             lang: 0,
             message: String::new(),
-            pin: "427".into(),
+            pin: String::new(),
             stage: 0,
             part: 0.64,
             playing: false,
@@ -638,6 +638,88 @@ impl Demo {
         }
     }
 
+    fn pin_demo(&mut self, ui: &mut egui::Ui) {
+        let style = PinStyle {
+            count: self.num("count") as usize,
+            mask: self.on("mask").then_some('•'),
+            ..Default::default()
+        };
+        let keys = KeypadStyle {
+            radius: self.num("radius") as u8,
+            gap: self.num("gap"),
+            digit_size: self.num("size"),
+            ..Default::default()
+        };
+        let busy = self.on("busy");
+        let labels = PinLabels::default();
+        let top = match self.page.as_str() {
+            "pin-input" => 223.,
+            "numeric-keypad" => 252. - keys.height() / 2.,
+            _ => 0.,
+        };
+        let mut child =
+            ui.new_child(egui::UiBuilder::new().max_rect(rect(X, top, FULL, 628. - top)));
+        let result = match self.page.as_str() {
+            "numeric-keypad" => {
+                let keys = NumericKeypad::new("numbers")
+                    .style(keys)
+                    .busy(busy)
+                    .show(&mut child);
+                if let Some(action) = keys.action {
+                    self.report(
+                        "event",
+                        match action {
+                            KeypadAction::Cancel => labels.cancel,
+                            KeypadAction::Backspace => labels.backspace,
+                            KeypadAction::Digit(_) => "Цифра",
+                        },
+                    );
+                }
+                return;
+            }
+            "pin-input" => PinInput::new("code", &mut self.pin)
+                .style(style)
+                .autofocus(true)
+                .show(&mut child),
+            "pairing" => PinPad::new("pairing", &mut self.pin).show(&mut child),
+            _ => {
+                let title = self.get("title");
+                let hint = self.get("hint");
+                let cancel = self.get("cancel");
+                let error = self.on("error").then_some("Неверный PIN-код");
+                let spacing = self.num("spacing");
+                PinPad::new("code", &mut self.pin)
+                    .labels(PinLabels {
+                        title: &title,
+                        hint: &hint,
+                        cancel: &cancel,
+                        ..labels
+                    })
+                    .input_style(style)
+                    .keypad_style(keys)
+                    .spacing(spacing)
+                    .busy(busy)
+                    .error(error)
+                    .show(&mut child)
+            }
+        };
+        // The gallery shows a single editor. Refocus it after a page switch,
+        // when the previous page's widget may still own focus for one frame.
+        if !busy && ui.memory(|m| m.focused().is_none()) {
+            result.response.request_focus();
+            self.ctx.request_repaint();
+        }
+        if result.cancelled {
+            self.pin.clear();
+            self.ctx.request_repaint();
+            self.report("event", "Ввод отменён");
+        } else if result.completed {
+            self.report("event", "Код введён");
+        } else if result.response.changed() {
+            self.report("event", "");
+        }
+    }
+
     fn example(&mut self, ui: &mut egui::Ui) {
         let p = ui.painter();
         let theme = Theme::current(ui.ctx());
@@ -681,42 +763,6 @@ impl Demo {
                 );
                 if btn(450., "Save settings", Kind::Main) {
                     self.message = "Saved for this session".into()
-                }
-            }
-            "pairing" => {
-                title("Pairing code");
-                sub("Type six digits or use the keypad.");
-                type_digits(ui, &mut self.pin, 6);
-                pin_cells(p, 127., &self.pin, true);
-                for (j, s) in [
-                    "1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Delete",
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    if button(
-                        ui,
-                        rect(
-                            X + (j % 3) as f32 * 134.,
-                            224. + (j / 3) as f32 * 64.,
-                            124.,
-                            53.,
-                        ),
-                        s,
-                        Kind::Alt,
-                    ) {
-                        match s {
-                            "Clear" => self.pin.clear(),
-                            "Delete" => {
-                                self.pin.pop();
-                            }
-                            _ if self.pin.len() < 6 => self.pin.push_str(s),
-                            _ => {}
-                        }
-                    }
-                }
-                if self.pin.len() == 6 {
-                    label(ui, 24., 513., "Code complete", 16., 500., ink)
                 }
             }
             _ => {
@@ -831,7 +877,8 @@ impl eframe::App for Demo {
                     (self.get("portrait"), self.on("compact"), self.on("loading"));
                 self.directory.show(ui, &style, compact, loading);
             }
-            "settings" | "pairing" | "transfer" => self.example(ui),
+            "pairing" | "pin-pad" | "pin-input" | "numeric-keypad" => self.pin_demo(ui),
+            "settings" | "transfer" => self.example(ui),
             _ => self.component(ui),
         }
     }

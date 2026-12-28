@@ -95,3 +95,6 @@ nav{padding-top:2px;scroll-padding-top:56px}
 #photo::file-selector-button{background:#242424;color:#eee;border:0;border-radius:8px;padding:8px 10px;cursor:pointer}
 #photo-status{color:var(--muted)}
 #remove-photo{color:var(--accent);font-size:13px}
+
+.pin-screen .frame{width:min(440px,100%);aspect-ratio:440/628;border-radius:0;box-shadow:none}
+.pin-screen.example .stage{background:#0a0a0a;padding:0}

@@ -92,6 +92,7 @@ fn main() -> eframe::Result {
 | [Icon buttons, 17 vector icons](https://0xdeadca7.github.io/Bitrix-UI/#icon-button) | `icon_button`, `icon` |
 | [Switch, two-option choice](https://0xdeadca7.github.io/Bitrix-UI/#switch) | `switch`, `choice` |
 | [Dropdown with keyboard selection](https://0xdeadca7.github.io/Bitrix-UI/#dropdown) | `dropdown` |
+| [PIN entry and numeric keypad](GUIDE.md#pin-input-and-keypad) | `PinPad`, `PinInput`, `NumericKeypad` |
 | [Six-cell PIN display](https://0xdeadca7.github.io/Bitrix-UI/#pin-cells) | `pin_cells` |
 | [QR code with rounded modules](https://0xdeadca7.github.io/Bitrix-UI/#qr-code) | `Qr` |
 | [Transfer states](https://0xdeadca7.github.io/Bitrix-UI/#progress) | `waiting`, `progress`, `done`, `failed` |
