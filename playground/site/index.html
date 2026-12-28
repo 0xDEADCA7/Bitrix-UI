@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Bitrix UI playground</title>
+<meta name="description" content="Try Bitrix UI, dark egui components for Rust, in your browser.">
+<meta property="og:title" content="Bitrix UI playground">
+<meta property="og:description" content="Dark egui components for Rust, running live in WebAssembly.">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+<header><div class="brand"><img src="mark.svg" width="30" height="30" alt="">Bitrix UI <span>/</span><small>Playground</small></div>
+<a href="https://github.com/0xDEADCA7/Bitrix-UI" target="_blank" rel="noopener">GitHub ↗</a></header>
+<main>
+<aside>
+<h2>Components</h2>
+<nav aria-label="Components"></nav>
+<div class="about"><span>egui 0.38</span><br>Rust · WebAssembly</div>
+</aside>
+<section>
+<div class="bar"><h1 id="title">Controls</h1><button id="source">View Rust</button></div>
+<div class="stage"><div class="frame"><canvas tabindex="0" aria-label="Interactive Bitrix UI preview"></canvas></div><div id="status" role="status">Loading Rust components…</div></div>
+</section>
+<aside class="right">
+<div class="bar"><h2>Theme</h2><button id="reset">Reset</button></div>
+<fieldset><legend>Accent</legend><div class="palette"></div></fieldset>
+<fieldset><legend>Typeface</legend><div class="pick" id="font"><button value="Proportional">Geist</button><button value="Monospace">Mono</button></div></fieldset>
+<div id="buttonStyle">
+<label>Button radius <span></span><input id="radius" type="range" min="0" max="27" value="20"></label>
+<label>Button text <span></span><input id="size" type="range" min="12" max="22" value="16"></label>
+</div>
+<label class="toggle">Motion<input id="motion" type="checkbox" checked></label>
+</aside>
+</main>
+<dialog aria-labelledby="sample"><div class="bar"><h2 id="sample">Rust</h2><button id="close" aria-label="Close">✕</button></div>
+<pre><code></code></pre><div class="bar"><a href="https://github.com/0xDEADCA7/Bitrix-UI/blob/main/playground/src/lib.rs" target="_blank" rel="noopener">Full source ↗</a><button id="copy">Copy code</button></div></dialog>
+<script type="module" src="app.js"></script>
+</html>

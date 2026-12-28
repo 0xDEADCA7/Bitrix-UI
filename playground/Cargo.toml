@@ -1,0 +1,21 @@
+[package]
+name = "bitrix-ui-playground"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+bitrix-ui = { path = ".." }
+eframe = { version = "=0.38.1", default-features = false, features = ["glow", "default_fonts"] }
+wasm-bindgen = "=0.2.131"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["HtmlCanvasElement"] }
+
+[profile.release]
+opt-level = "s"
+lto = true

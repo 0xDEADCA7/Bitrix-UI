@@ -1,0 +1,119 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/mark-dark.svg">
+  <img alt="" src="docs/mark.svg" width="72">
+</picture>
+
+# Bitrix UI
+
+**Dunkle, minimalistische egui-Komponenten für Rust-Desktop-Apps**
+
+[![CI](https://github.com/0xDEADCA7/Bitrix-UI/actions/workflows/ci.yml/badge.svg)](https://github.com/0xDEADCA7/Bitrix-UI/actions/workflows/ci.yml)
+[![egui 0.38](https://img.shields.io/badge/egui-0.38-444)](https://github.com/emilk/egui)
+[![GPLv3](https://img.shields.io/badge/license-GPLv3-444)](LICENSE)
+
+<a href="https://0xdeadca7.github.io/Bitrix-UI/">Playground</a> &nbsp;·&nbsp; <a href="GUIDE.md">Anleitung</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architektur</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Mitwirken</a>
+
+<a href="README.md">English</a> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a> &nbsp;·&nbsp; <strong>Deutsch</strong>
+
+</div>
+
+<img width="100%" alt="Einstellungen, PIN-Eingabe und Übertragungsfortschritt mit Bitrix UI" src="docs/components.png">
+
+Bitrix UI ist der Komponentensatz hinter [Bitrix Shift](https://github.com/0xDEADCA7/Bitrix-Shift). Er enthält Buttons, Schalter, Menüs, PIN-Felder, QR-Codes und Übertragungszustände, gezeichnet mit egui und gesetzt in Geist. Das Aussehen steuert ein einziges Theme.
+
+## Schnellstart
+
+Benötigt werden egui 0.38 und eine Rust-2024-Toolchain. Fügen Sie die Bibliothek von GitHub hinzu.
+
+```sh
+cargo add eframe@0.38
+cargo add --git https://github.com/0xDEADCA7/Bitrix-UI --tag v0.1.0
+```
+
+Ersetzen Sie `src/main.rs` und starten Sie `cargo run`.
+
+```rust
+use bitrix_ui::{BG, Kind, button, fonts, rect, switch, text};
+use eframe::egui::{self, Align2, pos2};
+
+struct App {
+    pin: bool,
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
+        ui.painter().rect_filled(ui.max_rect(), 0, BG);
+        text("Require PIN").at(ui.painter(), pos2(24.0, 48.0), Align2::LEFT_CENTER);
+        switch(ui, pos2(416.0, 48.0), &mut self.pin, "Require PIN");
+
+        if button(ui, rect(24.0, 96.0, 392.0, 56.0), "Continue", Kind::Main) {
+            println!("PIN required: {}", self.pin);
+        }
+    }
+}
+
+fn main() -> eframe::Result {
+    let window = egui::ViewportBuilder::default().with_inner_size([440.0, 176.0]);
+    let options = eframe::NativeOptions { viewport: window, ..Default::default() };
+    eframe::run_native("Hello", options, Box::new(|cc| {
+        fonts(&cc.egui_ctx);
+        Ok(Box::new(App { pin: true }))
+    }))
+}
+```
+
+## Komponenten
+
+| Komponente | API |
+| --- | --- |
+| [Buttons](https://0xdeadca7.github.io/Bitrix-UI/#buttons) | `button`, `styled_button` |
+| [Icon-Buttons, 17 Vektor-Icons](https://0xdeadca7.github.io/Bitrix-UI/#icons) | `icon_button`, `icon` |
+| [Schalter, Auswahl aus zwei Optionen](https://0xdeadca7.github.io/Bitrix-UI/#controls) | `switch`, `choice` |
+| [Dropdown mit Tastaturbedienung](https://0xdeadca7.github.io/Bitrix-UI/#controls) | `dropdown` |
+| [PIN-Anzeige mit sechs Feldern](https://0xdeadca7.github.io/Bitrix-UI/#pin-cells) | `pin_cells` |
+| [QR-Code mit abgerundeten Modulen](https://0xdeadca7.github.io/Bitrix-UI/#qr-code) | `Qr` |
+| [Übertragungszustände](https://0xdeadca7.github.io/Bitrix-UI/#transfer) | `waiting`, `progress`, `done`, `failed` |
+| Text mit variabler Strichstärke | `text` |
+
+Widgets erhalten ein Rechteck oder einen Ankerpunkt in egui-Punkten. Das Layout bleibt bei Ihrer App. PIN-Felder und Übertragungszustände nutzen einen festen Rahmen von 440 Punkten Breite. [Widgets in flexiblen Panels →](GUIDE.md#3-place-a-button-in-a-flexible-panel)
+
+## Playground
+
+Der [Playground](https://0xdeadca7.github.io/Bitrix-UI/) führt denselben Rust-Code per WebAssembly im Browser aus. Passen Sie Akzent, Schrift, Radius und Animation an und kopieren Sie die passende Rust-Konfiguration.
+
+<a href="https://0xdeadca7.github.io/Bitrix-UI/"><img width="100%" alt="Playground mit Komponentenliste, Live-Vorschau und Theme-Einstellungen" src="docs/playground.png"></a>
+
+## Themes
+
+Ein Theme gehört zu einem egui-Kontext und gilt ab dem nächsten Frame.
+
+```rust
+use bitrix_ui::{TEXT, Theme};
+use egui::Color32;
+
+fn mint(ctx: &egui::Context) {
+    let mut theme = Theme::default();
+    theme.text = Color32::from_rgb(112, 229, 187);
+    theme.secondary.ink = Some(TEXT);
+    theme.primary.radius = Some(12);
+    theme.install(ctx);
+}
+```
+
+`text` füllt auch primäre Buttons, Schalter und Fortschrittskacheln. Einzelne Buttons nehmen einen eigenen `ButtonStyle` an. [Schriften, Animation und Stile einzelner Widgets →](GUIDE.md#2-configure-typography-and-colors)
+
+## Entwicklung
+
+```sh
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+```
+
+Den lokalen Start des Playgrounds beschreibt [playground/README.md](playground/README.md).
+
+## Lizenz
+
+[GPLv3](LICENSE). Die enthaltene Schrift Geist steht unter der [SIL Open Font License](playground/site/geist-license.txt).

@@ -4,12 +4,14 @@
 
 ## 1. Add the crate
 
-For sibling checkouts, run these commands in the consuming Rust project.
+Run these commands in the consuming Rust project.
 
 ```sh
 cargo add egui@0.38.1
-cargo add --path ../bitrix-ui
+cargo add --git https://github.com/0xDEADCA7/Bitrix-UI --tag v0.1.0
 ```
+
+For a sibling checkout use `cargo add --path ../bitrix-ui` instead.
 
 If the app uses eframe, choose eframe 0.38 and check `cargo tree -d` for conflicting egui versions. The host provides a window and calls widget functions each frame.
 
@@ -17,7 +19,54 @@ If the app uses eframe, choose eframe 0.38 and check `cargo tree -d` for conflic
 
 For the original Bitrix look, call `bitrix_ui::fonts(ctx)` once during startup. This installs the default egui fonts with Geist first in the proportional family. The default theme is available automatically.
 
-For a custom typeface, start from `egui::FontDefinitions::default()`, add the font bytes to `font_data`, then put its key first in a named family's fallback list. Call `ctx.set_fonts` with that complete set and assign the family to `Theme::family`. The [custom font example](README.md#one-theme-per-egui-context) includes all steps. Calling `fonts(ctx)` afterward replaces the definitions. Check Cyrillic, Polish diacritics and German umlauts against the actual font files. Weight changes require a font that supports the requested weight axis.
+### One theme per egui context
+
+```rust
+use bitrix_ui::{ButtonStyle, Kind, Theme, rect, styled_button};
+use egui::{Color32, FontFamily};
+
+fn setup(ctx: &egui::Context) {
+    let mut theme = Theme::default();
+    theme.family = FontFamily::Monospace;
+    theme.primary.fill = Some(Color32::from_rgb(44, 80, 196));
+    theme.primary.ink = Some(Color32::WHITE);
+    theme.primary.radius = Some(12);
+    theme.install(ctx);
+}
+
+fn save(ui: &egui::Ui) -> bool {
+    let style = ButtonStyle { size: Some(18.0), weight: Some(500.0), ..Default::default() };
+    styled_button(ui, rect(20.0, 40.0, 200.0, 52.0), "Save", Kind::Main, &style)
+}
+
+let ctx = egui::Context::default();
+setup(&ctx);
+assert_eq!(Theme::current(&ctx).primary.radius, Some(12));
+assert_eq!(Theme::current(&egui::Context::default()).primary.radius, None);
+```
+
+### Custom typeface
+
+For a custom TTF, register a named family with egui in your host project. Use this in place of the default fonts installer.
+
+```rust
+fn install(ctx: &egui::Context, bytes: &'static [u8]) {
+    let mut fonts = egui::FontDefinitions::default();
+    let family = egui::FontFamily::Name("Brand".into());
+    fonts.font_data.insert("brand".into(), egui::FontData::from_static(bytes).into());
+    let mut list = fonts.families[&egui::FontFamily::Proportional].clone();
+    list.insert(0, "brand".into());
+    fonts.families.insert(family.clone(), list);
+    ctx.set_fonts(fonts);
+    bitrix_ui::Theme { family, ..Default::default() }.install(ctx);
+}
+```
+
+Pass `include_bytes!("../assets/Brand.ttf")` as the second argument. The host owns the window background and any explicit colors. QR codes keep their original contrast. Theme changes apply to the widgets on the next frame.
+
+Calling `fonts(ctx)` afterward replaces the definitions. Check Cyrillic, Polish diacritics and German umlauts against the actual font files. Weight changes require a font that supports the requested weight axis.
+
+### Change the theme at runtime
 
 Change the current theme in response to a preference change.
 
@@ -87,7 +136,32 @@ fn row_action(ui: &egui::Ui, area: egui::Rect, record: u64, label: &str) -> bool
 | `motion.progress` | 0.25 s | Progress tile interpolation |
 | `motion.pulse` | 2.4 rad/s | Waiting indicator |
 
-Install `Motion::OFF` for reduced motion. For a custom effect, use [transition](README.md#motion) with a stable ID and a curve mapping zero to zero and one to one. The custom duration is explicit. Pass zero when the user requests reduced motion. Use one interpolated value to synchronize position, size and color.
+Install `Motion::OFF` for reduced motion. For a custom effect, use `transition` with a stable ID and a curve mapping zero to zero and one to one. The custom duration is explicit. Pass zero when the user requests reduced motion. Use one interpolated value to synchronize position, size and color.
+
+### Custom transition
+
+```rust
+fn animate(ui: &egui::Ui, open: bool) {
+    use bitrix_ui::{rect, transition};
+    use egui::{Color32, Id};
+    let t = transition(ui.ctx(), Id::unique("drawer"), open, 0.32,
+                       |x| x * x * (3.0 - 2.0 * x));
+    let area = rect(16.0 + 40.0 * t, 80.0, 100.0 + 60.0 * t, 44.0);
+    let fill = Color32::GRAY.lerp_to_gamma(Color32::LIGHT_BLUE, t);
+    ui.painter().rect_filled(area, 12, fill);
+}
+```
+
+## Dropdown
+
+Keep the index in your app state and use a stable, unique key. Open the list with a click, move with the arrow keys and press Enter to select. Escape dismisses the menu. Supply a valid initial index and enough width for your labels.
+
+```rust
+fn choose(ui: &egui::Ui, selected: &mut usize) -> bool {
+    bitrix_ui::dropdown(ui, "language", bitrix_ui::rect(20.0, 40.0, 192.0, 42.0),
+                        "Language", &["English", "Deutsch", "Polski"], selected)
+}
+```
 
 ## 5. Reuse transfer visuals
 

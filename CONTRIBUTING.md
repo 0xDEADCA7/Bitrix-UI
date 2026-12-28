@@ -9,11 +9,12 @@ Use stable Rust with Edition 2024 support. Run the following in the library chec
 ```sh
 git switch -c feature/short-description
 cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 cargo doc --locked --no-deps
 ```
 
-Open `target/doc/bitrix_ui/index.html` under the active Cargo target directory. The crate includes its README in rustdoc, so `cargo test` also compiles the examples there. The unit test covers icon buffer size, the main square width and QR construction.
+Open `target/doc/bitrix_ui/index.html` under the active Cargo target directory. `cargo test` also compiles the examples in [GUIDE.md](GUIDE.md). When you change a widget, check it in the [playground](playground/README.md). The unit test covers icon buffer size, the main square width and QR construction.
 
 ## Review checklist
 

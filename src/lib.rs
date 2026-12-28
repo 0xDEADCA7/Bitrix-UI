@@ -1,5 +1,10 @@
-#![doc = include_str!("../README.md")]
-//! Набор элементов: всё рисуется из скруглённых квадратов.
+//! Dark, minimal egui components for Rust desktop apps.
+//!
+//! Call [`fonts`] once at startup, then draw widgets such as [`button`], [`switch`] and
+//! [`dropdown`] each frame. Colors, typography and timings come from the current [`Theme`].
+//!
+//! See the [integration guide](https://github.com/0xDEADCA7/Bitrix-UI/blob/main/GUIDE.md) for
+//! layout, custom fonts and motion.
 
 mod dropdown;
 mod theme;
@@ -679,8 +684,9 @@ const GAP: f32 = 2.0;
 static ORDER: std::sync::LazyLock<Vec<(usize, usize)>> = std::sync::LazyLock::new(|| {
     let mut all: Vec<_> = (0..TILES * TILES).map(|i| (i / TILES, i % TILES)).collect();
     let height = |&(row, col): &(usize, usize)| {
-        let noise =
-            (row * 73 + col * 151 + row * col * 37 + col * col * 29) * 2_654_435_761 >> 7 & 1023;
+        let noise = (((row * 73 + col * 151 + row * col * 37 + col * col * 29) * 2_654_435_761)
+            >> 7)
+            & 1023;
         row * 1000 + noise * 13 / 10
     };
     all.sort_by_key(height);
@@ -841,6 +847,11 @@ pub fn app_icon(size: u32) -> egui::IconData {
         height: size,
     }
 }
+
+#[cfg(doctest)]
+#[doc = include_str!("../GUIDE.md")]
+struct Guide;
+
 #[cfg(test)]
 mod tests {
     use super::*;

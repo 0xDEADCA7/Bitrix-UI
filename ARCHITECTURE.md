@@ -18,7 +18,8 @@ Bitrix UI is a Rust 2024 crate for egui 0.38. The host supplies the window, rend
 | [src/lib.rs](src/lib.rs) | Public exports, metrics, fonts, text layout, vector icons, controls, QR encoding and transfer panels |
 | [src/theme.rs](src/theme.rs) | Context theme storage, button overrides, motion settings and custom transitions |
 | [Cargo.toml](Cargo.toml) | egui, QR encoder and bundled Geist font dependencies |
-| [README.md](README.md) | Crate-level rustdoc and executable documentation tests |
+| [GUIDE.md](GUIDE.md) | Integration guide, compiled as documentation tests |
+| [playground](playground/README.md) | Browser page built from the library with WebAssembly |
 
 ## Ownership and identity
 
