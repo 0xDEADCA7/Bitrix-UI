@@ -182,32 +182,8 @@ impl Bar {
                 next = Some(i);
             }
             if active && response.has_focus() {
-                ui.memory_mut(|m| {
-                    m.set_focus_lock_filter(
-                        response.id,
-                        egui::EventFilter {
-                            horizontal_arrows: true,
-                            ..Default::default()
-                        },
-                    )
-                });
-                let target = ui.input_mut(|input| {
-                    let mut pressed = |k| input.consume_key(egui::Modifiers::NONE, k);
-                    let n = items.len();
-                    if pressed(Key::Home) {
-                        items.iter().position(|t| t.enabled)
-                    } else if pressed(Key::End) {
-                        items.iter().rposition(|t| t.enabled)
-                    } else {
-                        let left = pressed(Key::ArrowLeft);
-                        if !left && !pressed(Key::ArrowRight) {
-                            return None;
-                        }
-                        (1..=n)
-                            .map(|d| if left { (i + n - d) % n } else { (i + d) % n })
-                            .find(|&j| items[j].enabled)
-                    }
-                });
+                crate::controls::capture_arrows(ui, response.id);
+                let target = keyboard_target(ui, items, i);
                 if let Some(j) = target {
                     ui.memory_mut(|m| m.request_focus(id.with(&items[j].value)));
                     if !self.manual {
@@ -301,4 +277,24 @@ impl Bar {
         }
         group
     }
+}
+
+fn keyboard_target<K>(ui: &Ui, items: &[Tab<'_, K>], i: usize) -> Option<usize> {
+    ui.input_mut(|input| {
+        let mut pressed = |k| input.consume_key(egui::Modifiers::NONE, k);
+        let n = items.len();
+        if pressed(Key::Home) {
+            items.iter().position(|t| t.enabled)
+        } else if pressed(Key::End) {
+            items.iter().rposition(|t| t.enabled)
+        } else {
+            let left = pressed(Key::ArrowLeft);
+            if !left && !pressed(Key::ArrowRight) {
+                return None;
+            }
+            (1..=n)
+                .map(|d| if left { (i + n - d) % n } else { (i + d) % n })
+                .find(|&j| items[j].enabled)
+        }
+    })
 }

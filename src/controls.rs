@@ -263,15 +263,7 @@ impl Control {
                 response.request_focus();
             }
             if response.has_focus() {
-                ui.memory_mut(|m| {
-                    m.set_focus_lock_filter(
-                        response.id,
-                        egui::EventFilter {
-                            horizontal_arrows: true,
-                            ..Default::default()
-                        },
-                    )
-                });
+                crate::controls::capture_arrows(ui, response.id);
                 ui.input_mut(|i| {
                     let n = if delta > 0.0 { delta } else { 0.01 };
                     let mut pressed = |k| i.consume_key(egui::Modifiers::NONE, k);
@@ -427,15 +419,7 @@ pub(crate) fn selection(ui: &Ui, cells: &[Response]) -> Option<usize> {
         if !cell.has_focus() {
             continue;
         }
-        ui.memory_mut(|m| {
-            m.set_focus_lock_filter(
-                cell.id,
-                egui::EventFilter {
-                    horizontal_arrows: true,
-                    ..Default::default()
-                },
-            )
-        });
+        crate::controls::capture_arrows(ui, cell.id);
         let next = ui.input_mut(|input| {
             let mut pressed = |key| input.consume_key(egui::Modifiers::NONE, key);
             let n = cells.len();
@@ -457,4 +441,16 @@ pub(crate) fn selection(ui: &Ui, cells: &[Response]) -> Option<usize> {
         }
     }
     None
+}
+
+pub(crate) fn capture_arrows(ui: &Ui, id: Id) {
+    ui.memory_mut(|m| {
+        m.set_focus_lock_filter(
+            id,
+            egui::EventFilter {
+                horizontal_arrows: true,
+                ..Default::default()
+            },
+        )
+    });
 }
