@@ -244,3 +244,89 @@ fn transfer(ui: &egui::Ui, id: u64, part: f32, pin: &str) {
 ```
 
 Use separate keys and rectangles for concurrent transfers. `waiting_in`, `done_in`, `failed_in` and `progress_in` center a square inside the supplied bounds. The legacy functions use the original screen coordinates. PIN displays support up to 64 cells. Masking changes the drawing only. Keep real credentials out of the playground and generated snippets.
+
+## 9. Compose native egui widgets
+
+Use `ui.add` for flow layout or `ui.place` for explicit bounds. Keep values in your app state and pass fresh widget builders to egui each frame. `Field` adapts the existing checkbox, radio, slider, text field and button renderers to flow layout. The [directory example](playground/src/directory.rs) uses stable source IDs to keep stars attached to the same people when a filter changes.
+
+```rust
+use bitrix_ui::{Avatar, Favorite, Field, Identity, Presence, Search, Tokens};
+
+fn person(ui: &mut egui::Ui, query: &mut String, favorite: &mut bool, notify: &mut bool) {
+    ui.add(Search::new("person-search", query, "Search").clear_label("Clear"));
+    let compact = Tokens { height: 32.0, ..Tokens::current(ui) };
+    compact.scope(ui, |ui| {
+        let portrait = Avatar::new("Maya Chen").illustration(4).presence(Presence::Online);
+        ui.add(Identity::new(portrait, "Design"));
+        ui.horizontal(|ui| {
+            ui.add(Favorite::new(72, "Star Maya", favorite));
+            ui.add(Field::new("notify").checkbox("Notifications", notify));
+        });
+    });
+}
+```
+
+`Avatar` accepts a host-owned texture. The widget crops to the center of the image. Keep the handle alive while painting. For a group use `AvatarGroup::new(&avatars).limit(4)`. For an empty result use `EmptyState`. For pending data use `Skeleton`. Its pulse follows the current motion setting.
+
+```rust
+use bitrix_ui::{Avatar, AvatarGroup};
+
+fn portraits(ui: &mut egui::Ui, image: Option<&egui::TextureHandle>) {
+    let mut avatar = Avatar::new("Maya Chen");
+    if let Some(texture) = image { avatar = avatar.image(texture); }
+    let members = [avatar, Avatar::new("Tao"), Avatar::new("Яна Миронова")];
+    ui.add(AvatarGroup::new(&members).limit(2).size(36.0));
+}
+```
+
+## 10. Separate selection from content
+
+Values stay stable across translations and reordering. Keep keys unique. When the application removes the selected value, choose the next available value in application state. An unmatched value leaves the strip unselected. Manual activation lets a user browse with arrows before committing with Enter or Space.
+
+```rust
+use bitrix_ui::{Tab, Tabs, TabVariant};
+
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+enum Section { People, Activity, Admin }
+
+fn sections(ui: &mut egui::Ui, selected: &mut Section) {
+    let tabs = [Tab::new(Section::People, "People").count(18),
+                Tab::new(Section::Activity, "Activity"),
+                Tab::new(Section::Admin, "Admin").disabled()];
+    ui.add(Tabs::new("sections", &tabs, selected)
+        .manual(true).variant(TabVariant::Segmented));
+    match selected {
+        Section::People => ui.label("Members"),
+        Section::Activity => ui.label("Recent changes"),
+        Section::Admin => ui.label("Restricted"),
+    };
+}
+```
+
+## 11. Sort, filter and page records
+
+`Sort<K>` and `Page` contain no UI references. The comparator always describes ascending order. A click cycles through ascending, descending and unsorted. Shift adds a secondary column. Equal rows retain their relative order. For remote data, pass `order.columns()` to your data source and render its result directly in `table.body`. Keep the request and its cancellation logic in the host.
+
+```rust
+use bitrix_ui::{Column, Page, Pagination, Sort, Table};
+
+struct File { id: u64, name: String, bytes: u64 }
+
+fn files(ui: &mut egui::Ui, files: &[File], order: &mut Sort<u8>, page: &mut Page) {
+    let columns = [Column::new(0, "File").weight(2.0),
+                   Column::new(1, "Size").hide_below(260.0)];
+    let table = Table::new("files", &columns).row_height(36.0).height(240.0);
+    if table.header(ui, order) { page.reset(); }
+    let sorted = order.rows(files, |f| f.bytes > 0, |col, a, b| {
+        if *col == 0 { a.name.cmp(&b.name) } else { a.bytes.cmp(&b.bytes) }
+    });
+    table.body(ui, page.slice(&sorted), |file| file.id, |ui, col, file| {
+        if *col == 0 { ui.label(&file.name); } else { ui.label(file.bytes.to_string()); }
+    });
+    if ui.add(Pagination::new("file-pages", page, sorted.len())).changed() {
+        ui.ctx().request_repaint();
+    }
+}
+```
+
+`Table` and `VirtualList` use fixed row heights and clip each cell. The rendering callback runs for the visible range plus a small buffer. Filtering still scans the source and sorting still compares the matches. For large inputs cache ordered row indices in the host and recompute them when data, filters or sort keys change.

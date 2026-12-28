@@ -23,6 +23,12 @@
 
 Bitrix UI ist der Komponentensatz hinter [Bitrix Shift](https://github.com/0xDEADCA7/Bitrix-Shift). Er enthält Buttons, Schalter, Menüs, PIN-Felder, QR-Codes und Übertragungszustände, gezeichnet mit egui und gesetzt in Geist. Das Aussehen steuert ein einziges Theme.
 
+## Teamverzeichnis und Tabellen
+
+Die lokale Vorschau startet mit einem durchsuchbaren Teamverzeichnis. Probieren Sie Avatare, Favoriten, Tabs, mehrstufige Sortierung mit Umschalt-Klick und virtuelle Listen aus. [Rust-Beispiele](GUIDE.md#9-compose-native-egui-widgets) · [Quellcode](playground/src/directory.rs)
+
+<img width="100%" alt="Teamverzeichnis mit Avataren, Sortierung und Favoriten" src="docs/team.png">
+
 ## Erweiterte Komponenten
 
 Die [lokale Vorschau](playground/README.md) zeigt acht neue Komponenten. Dazu gehören Kontrollkästchen, Optionsfelder, Tabs, Textfelder, Schieberegler, Statusmarken, Fortschrittsbalken und Ladeindikatoren. [Beispiele](GUIDE.md#7-forms-and-feedback)

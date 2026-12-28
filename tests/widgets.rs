@@ -1,43 +1,7 @@
+mod common;
 use bitrix_ui::*;
-use egui::{
-    Context, Event, FontFamily, FontId, Id, Key, Modifiers, PointerButton, RawInput, Ui, pos2,
-};
-
-fn frame(ctx: &Context, events: Vec<Event>, draw: impl FnMut(&mut Ui)) -> egui::FullOutput {
-    let mut result = ctx.run_ui(
-        RawInput {
-            events,
-            screen_rect: Some(rect(0., 0., 440., 692.)),
-            ..Default::default()
-        },
-        draw,
-    );
-    result.textures_delta.clear();
-    result
-}
-fn click(x: f32, y: f32) -> Vec<Event> {
-    let pos = pos2(x, y);
-    let button = |pressed| Event::PointerButton {
-        pos,
-        button: PointerButton::Primary,
-        pressed,
-        modifiers: Modifiers::NONE,
-    };
-    vec![Event::PointerMoved(pos), button(true), button(false)]
-}
-fn key(key: Key) -> Vec<Event> {
-    [true, false]
-        .into_iter()
-        .map(|pressed| Event::Key {
-            key,
-            physical_key: None,
-            pressed,
-            repeat: false,
-            modifiers: Modifiers::NONE,
-        })
-        .collect()
-}
-
+use common::{click, frame, key};
+use egui::{Context, FontFamily, FontId, Id, Key, RawInput};
 #[test]
 fn fonts_preserve_fallbacks_and_both_packs_cover_all_symbols() {
     let ctx = Context::default();

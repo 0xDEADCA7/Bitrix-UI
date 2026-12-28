@@ -25,9 +25,12 @@ def build():
         f"const bytes = Uint8Array.from(atob('{encode('pkg/bitrix_bg.wasm')}'), c => c.charCodeAt(0));"
         "await wasm.default({module_or_path: bytes});",
     )
+    example=(ROOT/"src/lib.rs").read_text(encoding="utf-8").replace(
+        "mod directory;", "mod directory {\n" + (ROOT/"src/directory.rs").read_text(encoding="utf-8") + "\n}")
+    source=base64.b64encode(example.encode("utf-8")).decode("ascii")
     page = page.replace(
         'href="https://github.com/0xDEADCA7/Bitrix-UI/blob/main/playground/src/lib.rs" target="_blank"',
-        f'href="data:text/plain;base64,{encode("../src/lib.rs")}" download="playground.rs"',
+        f'href="data:text/plain;base64,{source}" download="playground.rs"',
     ).replace("Source of this screen ↗", "Download Rust source")
     notices = [ROOT.parent / "LICENSE"]
     notices.extend(sorted((ROOT.parent / "assets").glob("*.txt")))

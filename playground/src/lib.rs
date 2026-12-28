@@ -1,3 +1,4 @@
+mod directory;
 use std::collections::HashMap;
 
 use bitrix_ui::*;
@@ -34,6 +35,11 @@ impl Gallery {
         if let Some(mut app) = self.0.app_mut::<Demo>() {
             *app = Demo {
                 page: page.into(),
+                records: if page == "large-list" {
+                    (0..10_000).collect()
+                } else {
+                    Vec::new()
+                },
                 ..Demo::new(app.ctx.clone(), app.report.clone())
             };
             app.ctx.request_repaint();
@@ -43,6 +49,30 @@ impl Gallery {
     pub fn set(&self, name: &str, value: &str) {
         if let Some(mut app) = self.0.app_mut::<Demo>() {
             app.props.insert(name.into(), value.into());
+            app.ctx.request_repaint();
+        }
+    }
+
+    /// Decoded by the browser. Textures are released on reset or navigation.
+    pub fn photo(&self, width: u32, height: u32, rgba: &[u8]) {
+        if let Some(mut app) = self.0.app_mut::<Demo>()
+            && app.page == "avatar"
+        {
+            app.photo = if (1..=1024).contains(&width)
+                && (1..=1024).contains(&height)
+                && rgba.len() == (width * height * 4) as usize
+            {
+                let image = egui::ColorImage::from_rgba_unmultiplied(
+                    [width as usize, height as usize],
+                    rgba,
+                );
+                Some(
+                    app.ctx
+                        .load_texture("avatar-preview", image, egui::TextureOptions::LINEAR),
+                )
+            } else {
+                None
+            };
             app.ctx.request_repaint();
         }
     }
@@ -93,6 +123,11 @@ struct Demo {
     page: String,
     props: HashMap<String, String>,
     qr: Option<Qr>,
+    photo: Option<egui::TextureHandle>,
+    directory: directory::Directory,
+    order: Sort<usize>,
+    page_state: Page,
+    records: Vec<usize>,
     // State of the example screens.
     enabled: bool,
     notify: bool,
@@ -113,6 +148,11 @@ impl Demo {
             page: String::new(),
             props: HashMap::new(),
             qr: None,
+            photo: None,
+            directory: Default::default(),
+            order: Default::default(),
+            page_state: Page::new(10),
+            records: Vec::new(),
             enabled: true,
             notify: false,
             mode: false,
@@ -192,6 +232,166 @@ impl Demo {
         let side = self.num("side");
         let panel = Rect::from_center_size(mid, vec2(side, side));
         match self.page.as_str() {
+            "avatar" => {
+                let mut portrait = Avatar::new(&label)
+                    .size(side)
+                    .radius(self.num("radius") as u8);
+                if self.on("face") {
+                    portrait = portrait.illustration(self.num("seed") as u64);
+                }
+                portrait = match self.get("presence").as_str() {
+                    "Online" => portrait.presence(Presence::Online),
+                    "Away" => portrait.presence(Presence::Away),
+                    "Busy" => portrait.presence(Presence::Busy),
+                    "Offline" => portrait.presence(Presence::Offline),
+                    _ => portrait,
+                };
+                if let Some(image) = &self.photo {
+                    portrait = portrait.image(image);
+                }
+                ui.place(panel, portrait);
+            }
+            "avatar-group" => {
+                let names = ["Ana", "Leo", "Eli", "Paul", "Ada", "Maya", "Luz", "Max"];
+                let items = names
+                    .iter()
+                    .enumerate()
+                    .map(|(i, name)| Avatar::new(name).illustration(i as u64))
+                    .collect::<Vec<_>>();
+                let group = AvatarGroup::new(&items)
+                    .limit(self.num("limit") as usize)
+                    .overlap(self.num("overlap") / 100.0)
+                    .size(side);
+                ui.place(Rect::from_center_size(mid, vec2(392., side)), group);
+            }
+            "identity" => {
+                let avatar = Avatar::new(&label)
+                    .illustration(4)
+                    .presence(Presence::Online);
+                ui.place(
+                    area,
+                    Identity::new(avatar, &self.get("detail")).height(area.height()),
+                );
+            }
+            "favorite" => {
+                let mut starred = self.on("on");
+                if ui
+                    .place(
+                        panel,
+                        Favorite::new("person", &label, &mut starred)
+                            .color(Color32::from_rgb(255, 201, 97)),
+                    )
+                    .changed()
+                {
+                    self.report("on", starred);
+                }
+            }
+            "search" => {
+                let mut value = self.get("value");
+                let r = Rect::from_center_size(mid, vec2(area.width(), 40.0));
+                if ui
+                    .place(r, Search::new("search", &mut value, &label))
+                    .changed()
+                {
+                    self.report("value", value);
+                }
+            }
+            "chip" => {
+                let mut active = self.on("on");
+                if ui
+                    .place(
+                        Rect::from_center_size(mid, vec2(360.0, 40.0)),
+                        Chip::new("chip", &label, &mut active),
+                    )
+                    .changed()
+                {
+                    self.report("on", active);
+                }
+            }
+            "sort" => {
+                let rows = [
+                    ("Maya", 32),
+                    ("Theo", 15),
+                    ("Ada", 32),
+                    ("Leo", 24),
+                    ("Niko", 61),
+                    ("Elise", 42),
+                ];
+                let columns = [
+                    Column::new(0, "Member").weight(2.0),
+                    Column::new(1, "Files"),
+                ];
+                let table = Table::new("sample", &columns)
+                    .height(320.0)
+                    .row_height(44.0);
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+                table.header(&mut child, &mut self.order);
+                let visible = self.order.rows(
+                    &rows,
+                    |_| true,
+                    |col, a, b| {
+                        if *col == 0 {
+                            a.0.cmp(b.0)
+                        } else {
+                            a.1.cmp(&b.1)
+                        }
+                    },
+                );
+                table.body(
+                    &mut child,
+                    &visible,
+                    |row| row.0,
+                    |ui, col, &&(name, n)| {
+                        if *col == 0 {
+                            ui.add(Identity::new(Avatar::new(name), "").height(44.0));
+                        } else {
+                            text(&n.to_string()).at(
+                                ui.painter(),
+                                ui.max_rect().left_center(),
+                                Align2::LEFT_CENTER,
+                            );
+                        }
+                    },
+                );
+            }
+            "pagination" => {
+                let total = self.num("total") as usize;
+                self.page_state.resize(self.num("perPage") as usize, total);
+                ui.place(
+                    Rect::from_center_size(mid, vec2(area.width(), 40.0)),
+                    Pagination::new("pages", &mut self.page_state, total),
+                );
+            }
+            "empty-state" => {
+                ui.place(
+                    area,
+                    EmptyState::new(&label, &self.get("detail"))
+                        .height(area.height())
+                        .icon(self.icon()),
+                );
+            }
+            "skeleton" => {
+                ui.place(
+                    area,
+                    Skeleton::new(area.height()).radius(self.num("radius") as u8),
+                );
+            }
+            "large-list" => {
+                let n = self.num("rows") as usize;
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+                VirtualList::new("log", area.height(), 42.0).show(
+                    &mut child,
+                    &self.records[..n.min(self.records.len())],
+                    |id| *id,
+                    |ui, id| {
+                        let name = format!("Record {:05}", id + 1);
+                        ui.add(
+                            Identity::new(Avatar::new(&name).illustration(*id as u64), "")
+                                .height(42.0),
+                        );
+                    },
+                );
+            }
             "checkbox" => {
                 let mut value = self.on("on");
                 if control.checkbox(ui, &label, &mut value).changed() {
@@ -216,7 +416,31 @@ impl Demo {
             }
             "tabs" => {
                 let mut at = self.num("selected") as usize;
-                if control.tabs(ui, &["Files", "People", "Activity"], &mut at) {
+                let items = [
+                    Tab::new(0, "Files"),
+                    Tab::new(1, "People"),
+                    Tab::new(2, "Activity"),
+                ];
+                let tokens = Tokens {
+                    height: area.height(),
+                    font_size: self.num("size"),
+                    radius: self.num("radius") as u8,
+                    ..Tokens::current(ui)
+                };
+                let tabs = Tabs::new("demo-tabs", &items, &mut at)
+                    .manual(self.on("manual"))
+                    .variant(if self.on("segmented") {
+                        TabVariant::Segmented
+                    } else {
+                        TabVariant::Underline
+                    });
+                let disabled = self.on("disabled");
+                if tokens.scope(ui, |ui| {
+                    if disabled {
+                        ui.disable();
+                    }
+                    ui.place(area, tabs).changed()
+                }) {
                     self.report("selected", at);
                 }
             }
@@ -575,12 +799,22 @@ impl eframe::App for Demo {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
-        let zoom = ui.max_rect().width() * ui.ctx().zoom_factor() / W;
+        let actual = ui.max_rect().width() * ui.ctx().zoom_factor();
+        let zoom = if self.page == "directory" {
+            (actual / 320.0).min(1.0)
+        } else {
+            actual / W
+        };
         if (zoom - ui.ctx().zoom_factor()).abs() > 0.012 {
             ui.ctx().set_zoom_factor(zoom);
         }
         ui.painter().rect_filled(ui.max_rect(), 0, BG);
         match self.page.as_str() {
+            "directory" => {
+                let (style, compact, loading) =
+                    (self.get("portrait"), self.on("compact"), self.on("loading"));
+                self.directory.show(ui, &style, compact, loading);
+            }
             "settings" | "pairing" | "transfer" => self.example(ui),
             _ => self.component(ui),
         }

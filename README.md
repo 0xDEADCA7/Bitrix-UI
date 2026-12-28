@@ -23,6 +23,20 @@
 
 Bitrix UI is the component set behind [Bitrix Shift](https://github.com/0xDEADCA7/Bitrix-Shift). It covers buttons, switches, menus, PIN cells, QR codes and transfer states, drawn with egui and set in Geist. Restyle everything through one theme.
 
+## People, tables and navigation
+
+The local playground opens on a searchable team directory. Try Shift-click sorting, starred members, compact rows and the loading state. [Try the egui builders](GUIDE.md#9-compose-native-egui-widgets) or inspect the [screen source](playground/src/directory.rs).
+
+| Area | API |
+| --- | --- |
+| Identity | `Avatar`, `AvatarGroup`, `Presence`, `Identity`, `Favorite` |
+| Search and filters | `Search`, `Chip`, `Tabs`, `Tab`, `TabVariant` |
+| Data | `Table`, `Column`, `VirtualList`, `SortHeader`, `Sort`, `Page`, `Pagination` |
+| Loading and empty results | `Skeleton`, `EmptyState` |
+| Native layout and scoped styling | `Field`, `Tokens::scope` |
+
+<img width="100%" alt="Team directory with mixed avatars, sortable columns and favorites" src="docs/team.png">
+
 ## Extended controls
 
 This checkout adds eight [keyed controls](GUIDE.md#7-forms-and-feedback). Try checkboxes, radio buttons, tabs, text fields, sliders, badges, progress bars and spinners in the [local playground](playground/README.md). Select Geist, Onest, Manrope or JetBrains Mono and the Bitrix, Tabler or Phosphor Fill icon pack. [Licenses and coverage](assets/README.md)

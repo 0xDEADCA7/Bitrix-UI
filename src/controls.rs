@@ -338,76 +338,15 @@ impl Control {
 
     /// Animated tab underline with independent identity for every tab.
     pub fn tabs(self, ui: &Ui, labels: &[&str], selected: &mut usize) -> bool {
-        if labels.is_empty() || !self.area.is_positive() {
-            return false;
-        }
-        let (theme, accent, ink, fill) = self.colors(ui);
-        let old = *selected;
-        let r = self.area;
-        let width = r.width() / labels.len() as f32;
-        let id = self.id(ui, "tabs");
-        let p = ui.painter();
-        p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, fill));
-        let cells = (0..labels.len())
-            .map(|i| {
-                let area = Rect::from_min_size(
-                    r.min + vec2(i as f32 * width, 0.0),
-                    vec2(width, r.height()),
-                );
-                Self { area, ..self }.interact(ui, id.with(i), Sense::click())
-            })
-            .collect::<Vec<_>>();
-        let mut next = selection(ui, &cells);
-        if !self.enabled || !ui.is_enabled() {
-            next = None;
-        }
-        if let Some(i) = next {
-            *selected = i;
-        }
-        for (i, (&label, response)) in labels.iter().zip(&cells).enumerate() {
-            let area = response.rect;
-            let on = i == *selected;
-            response.widget_info(|| {
-                WidgetInfo::selected(Role::Tab, self.enabled && ui.is_enabled(), on, label)
-            });
-            text(label)
-                .size(self.style.size)
-                .weight(if on { 600.0 } else { 450.0 })
-                .color(if on {
-                    accent
-                } else if response.hovered() && self.enabled {
-                    ink
-                } else {
-                    theme.muted
-                })
-                .width((width - 8.0).max(0.0))
-                .at(
-                    &p.with_clip_rect(area.intersect(ui.clip_rect())),
-                    area.center(),
-                    Align2::CENTER_CENTER,
-                );
-            focus(ui, response, self.style.radius);
-        }
-        if *selected < labels.len() {
-            let offset = self
-                .style
-                .easing
-                .unwrap_or_else(|| Effects::current(ui.ctx()).toggle)
-                .animate(
-                    ui.ctx(),
-                    id,
-                    *selected as f32,
-                    self.duration(theme.motion.toggle),
-                )
-                .clamp(0.0, (labels.len() - 1) as f32);
-            let pad = self.style.gap.clamp(0.0, width * 0.4);
-            let bar = Rect::from_min_size(
-                r.left_bottom() + vec2(offset * width + pad, -3.0),
-                vec2(width - 2.0 * pad, 3.0),
-            );
-            p.rect_filled(bar, self.style.radius, accent);
-        }
-        old != *selected
+        crate::widgets::indexed_tabs(
+            ui,
+            self.id(ui, "tabs"),
+            self.area,
+            labels,
+            selected,
+            self.style,
+            self.enabled,
+        )
     }
 
     pub fn badge(self, ui: &Ui, label: &str) {

@@ -14,18 +14,26 @@
   <a href="https://github.com/0xDEADCA7/Bitrix-UI" target="_blank" rel="noopener">GitHub ↗</a>
 </header>
 <main>
-  <nav aria-label="Components"></nav>
+  <nav aria-label="Components">
+    <div class="filter"><input type="search" id="filter" placeholder="Find a component" aria-label="Find a component"></div>
+    <p id="no-results" hidden>No matches</p>
+  </nav>
   <section>
     <div class="bar"><h1 id="title"></h1><span id="event" role="status"></span></div>
     <div class="stage">
       <div class="frame"><canvas tabindex="0" aria-label="Component preview"></canvas></div>
       <div id="status" role="status">Loading…</div>
     </div>
+    <p id="usage" hidden></p>
     <div class="code"><button id="copy">Copy</button><pre><code></code></pre></div>
     <a id="source" href="https://github.com/0xDEADCA7/Bitrix-UI/blob/main/playground/src/lib.rs" target="_blank" rel="noopener">Source of this screen ↗</a>
   </section>
   <aside>
-    <div id="props"><h2>Properties</h2><form></form></div>
+    <div id="props"><h2>Properties</h2><form></form>
+      <div id="photo-controls" hidden>
+        <label>Avatar image<input type="file" id="photo" accept="image/png,image/jpeg,image/webp"></label>
+        <div class="bar"><small id="photo-status" role="status"></small><button id="remove-photo" type="button" hidden>Remove</button></div>
+      </div></div>
     <div>
       <div class="bar"><h2>Theme</h2><button id="reset">Reset</button></div>
       <fieldset><legend>Accent</legend><div class="palette"></div></fieldset>

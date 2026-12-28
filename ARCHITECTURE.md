@@ -4,6 +4,22 @@
 
 Bitrix UI is a Rust 2024 crate for egui 0.38. The host supplies the window, renderer, application state, event loop and translations. The library produces egui paint commands and interaction responses. It has no dependency on the Bitrix executable or its network engine.
 
+## Native composition
+
+The [egui Widget contract](https://docs.rs/egui/latest/egui/widgets/trait.Widget.html) is the extension point for new widgets. Most consume borrowed app state and return a response. Use a container with callbacks for multi-cell views. `Tokens::scope` uses transient UI stack tags for local styles. The host chooses how to persist values and handle asynchronous work.
+
+| Module | Responsibility |
+| --- | --- |
+| [data](src/data.rs) | Stable, typed sorting and bounded page ranges with no UI dependency |
+| [widgets](src/widgets/mod.rs) | Scoped visual tokens and layout helpers |
+| [fields](src/widgets/fields.rs) | Flow adapters for legacy controls, search and toggles |
+| [tabs](src/widgets/tabs.rs) | Shared rendering, focus and selection for keyed and indexed tabs |
+| [avatar](src/widgets/avatar.rs) | Texture cropping, grapheme-aware initials and illustrated identities |
+| [collection](src/widgets/collection.rs), [table](src/widgets/table.rs) | Virtualized rows, typed columns, header interactions and feedback |
+| [directory](playground/src/directory.rs) | An application example with its own data, state and responsive layout |
+
+See the [design notes and references in Russian](DESIGN.ru.md) for the reasoning and the [integration guide](GUIDE.md#9-compose-native-egui-widgets) for tested examples.
+
 ## How a frame works
 
 1. The host reads application state, reserves space and passes coordinates, labels and values to a widget.

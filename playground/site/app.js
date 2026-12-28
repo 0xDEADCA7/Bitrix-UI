@@ -31,6 +31,40 @@ const control = (key,p) => `Control::new("${key}", ${box(p.width,p.height)})\n  
 const side = range('side','Side',392,140,392);
 const panel = p => box(p.side,p.side);
 const groups = {
+  Workspace: [
+    ['directory','Team directory',[
+      pick('portrait','Avatars',['Mixed','Faces','Initials']),
+      flag('compact','Compact rows',false),flag('loading','Loading state',false)]],
+  ],
+  People: [
+    ['avatar','Avatar',[word('label','Name','Maya Chen'), flag('face','Illustration',true),
+      range('seed','Character',2,0,20,1,''), list('presence','Presence',['Online','Away','Busy','Offline','Hidden']),
+      range('side','Size',104,24,160), range('radius','Corner radius',64,0,80)],
+      p => `${hasPhoto?'// Pass a loaded egui::TextureHandle as photo.\n':''}ui.add(Avatar::new(${str(p.label)})${hasPhoto?'\n    .image(&photo)':''}\n    .size(${f(p.side)}).radius(${p.radius})${p.face?'\n    .illustration('+p.seed+')':''}${p.presence==='Hidden'?'':'\n    .presence(Presence::'+p.presence+')'});`],
+    ['avatar-group','Avatar group',[range('side','Size',60,18,72),range('limit','Max visible',5,1,8,1,''),range('overlap','Overlap',24,0,65,1,'%')],
+      p => `let names = ["Ana", "Leo", "Eli", "Paul", "Ada", "Maya", "Luz", "Max"];\nlet items: Vec<_> = names.iter().enumerate()\n    .map(|(i, name)| Avatar::new(name).illustration(i as u64)).collect();\nui.add(AvatarGroup::new(&items).limit(${p.limit})\n    .size(${f(p.side)}).overlap(${f(+p.overlap/100)}));`],
+    ['identity','Identity',[word('label','Name','Maya Chen'),word('detail','Subtitle','maya@orbit.example'),range('width','Width',220,90,392),range('height','Height',64,38,86)],
+      p=>`let avatar = Avatar::new(${str(p.label)}).illustration(4).presence(Presence::Online);\nui.place(${box(p.width,p.height)}, Identity::new(avatar, ${str(p.detail)}).height(${f(p.height)}));`],
+    ['favorite','Favorite',[word('label','Accessible label','Star member'),flag('on','Starred',true),range('side','Hit area',38,24,40)],
+      p=>`ui.place(${box(p.side,p.side)}, Favorite::new("person", ${str(p.label)}, &mut enabled)\n    .color(Color32::from_rgb(255, 201, 97)));`],
+  ],
+  Collections: [
+    ['search','Search',[word('label','Placeholder','Search members'),word('value','Query',''),range('width','Width',320,100,392)],
+      p=>`ui.add(Search::new("search", &mut value, ${str(p.label)}).width(${f(p.width)}));`],
+    ['chip','Filter chip',[word('label','Filter','Online only'),flag('on','Selected',true)],
+      p=>`ui.add(Chip::new("chip", ${str(p.label)}, &mut enabled));`],
+    ['sort','Sortable table',[range('width','Width',336,220,392),range('height','Height',346,140,400)],
+      p => `let key = ui.make_persistent_id("files-order");\nlet mut order = ui.data(|d| d.get_temp::<Sort<usize>>(key)).unwrap_or_default();\nlet rows = [("Maya", 32), ("Theo", 15), ("Ada", 32), ("Leo", 24), ("Niko", 61), ("Elise", 42)];\nlet columns = [Column::new(0, "Member").weight(2.0), Column::new(1, "Files")];\nlet table = Table::new("sample", &columns).row_height(44.0);\nlet mut child = ui.new_child(egui::UiBuilder::new().max_rect(${box(p.width,p.height)}));\nif table.header(&mut child, &mut order) {\n    ui.data_mut(|d| d.insert_temp(key, order.clone()));\n}\nlet visible = order.rows(&rows, |_| true, |key, a, b| match key {\n    0 => a.0.cmp(b.0),\n    _ => a.1.cmp(&b.1),\n});\ntable.body(&mut child, &visible, |record| record.0, |ui, column, &&(name, n)| {\n    if *column == 0 {\n        ui.add(Identity::new(Avatar::new(name), "").height(44.0));\n    } else {\n        text(&n.to_string()).at(ui.painter(), ui.max_rect().left_center(), Align2::LEFT_CENTER);\n    }\n});`],
+    ['pagination','Pagination',[range('total','Records',68,0,250,1,''),range('perPage','Page size',10,1,40,1,''),range('width','Width',288,180,392)],
+      p=>`let key = ui.make_persistent_id("files-page");\nlet mut page = ui.data(|d| d.get_temp::<Page>(key)).unwrap_or_else(|| Page::new(${p.perPage}));\npage.resize(${p.perPage}, ${p.total});\nui.place(${box(p.width,40)}, Pagination::new("pages", &mut page, ${p.total}));\nui.data_mut(|d| d.insert_temp(key, page));`],
+    ['large-list','Virtual list',[range('rows','Records',10000,100,10000,100,''),range('width','Width',240,140,392),range('height','Height',320,120,420)],
+      p=>`// Prepare once in your app state.\nlet records: Vec<usize> = (0..${p.rows}).collect();\nlet mut child = ui.new_child(egui::UiBuilder::new().max_rect(${box(p.width,p.height)}));\nVirtualList::new("log", ${f(p.height)}, 42.0).show(\n    &mut child, &records, |id| *id, |ui, id| {\n        let name = format!("Record {:05}", id + 1);\n        let avatar = Avatar::new(&name).illustration(*id as u64);\n        ui.add(Identity::new(avatar, "").height(42.0));\n    }\n);`],
+    ['empty-state','Empty state',[word('label','Heading','No members found'),word('detail','Description','Try a different name or role.'),list('icon','Icon',ICONS),range('width','Width',320,140,392),range('height','Height',160,130,220)],
+      p=>`ui.place(${box(p.width,p.height)}, EmptyState::new(${str(p.label)}, ${str(p.detail)})\n    .height(${f(p.height)}).icon(Icon::${p.icon}));`],
+    ['skeleton','Skeleton',[range('width','Width',244,60,392),range('height','Height',22,4,96),range('radius','Radius',8,0,48)],
+      p=>`ui.add(Skeleton::new(${f(p.height)}).width(${f(p.width)}).radius(${p.radius}));`],
+  ],
+
   Controls: [
     ['button', 'Button', [
       word('label', 'Label', 'Continue'),
@@ -58,8 +92,8 @@ const groups = {
       p => `${control('checkbox',p)}.checkbox(ui, ${str(p.label)}, &mut enabled);`],
     ['radio', 'Radio group', [range('selected','Selected index',0,0,2,1,''),range('width','Width',168,96,392),flag('disabled','Disabled',false)],
       p => `for (i, label) in ["Private", "Team", "Anyone"].iter().enumerate() {\n    let area = ${box(p.width,36)}.translate(vec2(0.0, (i as f32 - 1.0) * 44.0));\n    Control::new(("visibility", i), area).enabled(${!p.disabled}).radio(ui, label, &mut selected, i);\n}`],
-    ['tabs','Tabs',[range('selected','Selected index',0,0,2,1,''),...controls(320,48)],
-      p => `${control('tabs',p)}.tabs(ui, &["Files", "People", "Activity"], &mut selected);`],
+    ['tabs','Tabs',[range('selected','Selected index',0,0,2,1,''),flag('segmented','Segmented',true),flag('manual','Manual activation',false),...controls(320,48)],
+      p => `let items = [Tab::new(0, "Files"), Tab::new(1, "People"), Tab::new(2, "Activity")];\nlet tokens = Tokens { height: ${f(p.height)}, radius: ${p.radius}, font_size: ${f(p.size)}, ..Tokens::current(ui) };\ntokens.scope(ui, |ui| {\n    ${p.disabled?'ui.disable();\n    ':''}ui.add(Tabs::new("demo-tabs", &items, &mut selected)\n        .width(${f(p.width)}).manual(${p.manual})\n        .variant(TabVariant::${p.segmented?'Segmented':'Underline'}));\n});`],
     ['text-field','Text field',[word('label','Placeholder','Enter a name'),word('value','Sample text',''),flag('mask','Mask preview',false),...controls(288,48)],
       p => `${control('text-field',p)}.text_field(ui, ${str(p.label)}, &mut value, ${p.mask});`],
     ['slider','Slider',[word('label','Accessible name','Volume'),range('value','Value',60,0,100,1,'%'),...controls(280,36,false)],
@@ -123,14 +157,51 @@ for (const [group, items] of Object.entries(groups)) {
   }
 }
 
-const SHORT = ['checkbox','radio','text-field','tabs','slider','badge','bar','spinner','button', 'icon-button', 'switch', 'choice', 'pin-cells'];
+const SHORT = ['avatar','avatar-group','favorite','identity','search','chip','pagination','skeleton','empty-state','checkbox','radio','text-field','tabs','slider','badge','bar','spinner','button', 'icon-button', 'switch', 'choice', 'pin-cells'];
 let gallery, page, values, editors, clicks;
-let accent = 'f4f4f4';
+let photoGeneration=0, hasPhoto=false;
+function resetPhoto(id) {
+  photoGeneration++;
+  hasPhoto=false;
+  $('#photo-controls').hidden=id!=='avatar';
+  $('#photo').value='';
+  $('#remove-photo').hidden=true;
+  $('#photo-status').textContent='Local preview only';
+}
+$('#remove-photo').onclick=()=>{
+  gallery?.photo(0,0,new Uint8Array());
+  resetPhoto('avatar');
+  refresh();
+};
+$('#photo').onchange=async e=>{
+  const file=e.target.files[0];
+  if (!file || !gallery) return;
+  const generation=++photoGeneration;
+  let image;
+  try {
+    image=await createImageBitmap(file);
+    if (generation!==photoGeneration) return;
+    const scale=Math.min(1,1024/Math.max(image.width,image.height));
+    const canvas=document.createElement('canvas');
+    const w=canvas.width=Math.max(1,Math.round(image.width*scale));
+    const h=canvas.height=Math.max(1,Math.round(image.height*scale));
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(image,0,0,w,h);
+    gallery.photo(w,h,new Uint8Array(ctx.getImageData(0,0,w,h).data.buffer));
+    hasPhoto=true;
+    $('#remove-photo').hidden=false;
+    $('#photo-status').textContent='Using your image locally';
+    refresh();
+  } catch {
+    if(generation===photoGeneration) $('#photo-status').textContent='Choose a readable PNG, JPEG or WebP image.';
+  } finally {image?.close();}
+};
+let accent = 'c4abff';
 const face=$('#font'), pack=$('#pack'), ease=$('#ease'), speed=$('#speed');
 const motion = $('#motion'), still = matchMedia('(prefers-reduced-motion: reduce)');
 
 // `use` lines for the names a snippet mentions.
-const UI = ['DropdownStyle','Control','ControlStyle','SwitchStyle','PinStyle','switch_in','waiting_in','done_in','failed_in','progress_in','Easing','Effects','Typeface','IconSet','ButtonStyle', 'Icon', 'Kind', 'Motion', 'Qr', 'TEXT', 'Theme', 'button', 'choice', 'done', 'dropdown', 'failed', 'icon', 'icon_button', 'mark', 'rect', 'row', 'scroll_style', 'square', 'styled_button', 'switch', 'text', 'waiting'];
+const UI = ['Table','Column','Avatar','AvatarGroup','Presence','Identity','Favorite','Search','Chip','Sort','SortHeader','Page','Pagination','VirtualList','EmptyState','Skeleton','Tab','Tabs','TabVariant','Tokens','DropdownStyle','Control','ControlStyle','SwitchStyle','PinStyle','switch_in','waiting_in','done_in','failed_in','progress_in','Easing','Effects','Typeface','IconSet','ButtonStyle', 'Icon', 'Kind', 'Motion', 'Qr', 'TEXT', 'Theme', 'button', 'choice', 'done', 'dropdown', 'failed', 'icon', 'icon_button', 'mark', 'rect', 'row', 'scroll_style', 'square', 'styled_button', 'switch', 'text', 'waiting'];
 const EGUI = ['vec2','Align2', 'Color32', 'FontFamily', 'ScrollArea', 'pos2'];
 function snippet() {
   const setup = [];
@@ -229,8 +300,18 @@ function editor(prop) {
 
 function open() {
   scrollTo(0, 0);
-  const id = pages.has(location.hash.slice(1)) ? location.hash.slice(1) : 'button';
+  const id = pages.has(location.hash.slice(1)) ? location.hash.slice(1) : 'directory';
   page = pages.get(id);
+  resetPhoto(id);
+  $('main').classList.toggle('directory',id==='directory');
+  $('#usage').hidden = !['directory','sort','large-list','tabs','search'].includes(id);
+  $('#usage').textContent = ({
+    directory:'Click a column to sort. Shift-click another to break ties. Star a member to keep them in Starred.',
+    sort:'Click a heading to sort, reverse or reset. Shift-click the other heading to add a secondary sort.',
+    'large-list':'Scroll through the records. The row builder runs only for the visible range and a small buffer.',
+    tabs:'Use ← and → to move between tabs. In manual mode, press Enter or Space to activate.',
+    search:'Press Escape or use the clear button to reset your search.'
+  })[id] || '';
   for (const {link} of pages.values()) link.removeAttribute('aria-current');
   page.link.setAttribute('aria-current', 'page');
   page.link.scrollIntoView({block: 'nearest', inline: 'center'});
@@ -257,11 +338,27 @@ for (const [title, value] of Object.entries({White: 'f4f4f4', Mint: '70e5bb', Sk
   el.onclick = () => { accent = value; theme(); };
   $('.palette').append(el);
 }
+const filter = $('#filter');
+function filterPages() {
+  const q = filter.value.trim().toLowerCase();
+  for (const [id,{link,title}] of pages) link.hidden = ![id,title].some(v=>v.toLowerCase().includes(q));
+  for (const h of document.querySelectorAll('nav h2')) {
+    let a=h.nextElementSibling;
+    while(a?.tagName==='A' && a.hidden) a=a.nextElementSibling;
+    h.hidden=a?.tagName!=='A';
+  }
+  $('#no-results').hidden=[...pages.values()].some(p=>!p.link.hidden);
+}
+filter.oninput=filterPages;
+filter.onkeydown=e=>{
+  if(e.key==='Escape'){filter.value='';filterPages();}
+  if(e.key==='Enter')document.querySelector('nav a:not([hidden])')?.click();
+};
 for (const el of [face,pack,ease,speed]) el.oninput = theme;
 motion.checked = !still.matches;
 motion.oninput = theme;
 $('form').onsubmit = e => e.preventDefault();
-$('#reset').onclick = () => { accent = 'f4f4f4'; face.value='Geist'; pack.value='Bitrix'; ease.value='Linear'; speed.value=1; motion.checked = !still.matches; open(); };
+$('#reset').onclick = () => { accent = 'c4abff'; face.value='Geist'; pack.value='Bitrix'; ease.value='Linear'; speed.value=1; motion.checked = !still.matches; open(); };
 $('#copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText($('code').textContent);
