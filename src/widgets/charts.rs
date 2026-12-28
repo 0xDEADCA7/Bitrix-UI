@@ -1,13 +1,21 @@
-use super::{WidgetStyle, reserve, visual::arc};
+use super::{
+    WidgetStyle, reserve,
+    visual::{arc, reading},
+};
 use crate::{fraction, text};
 use egui::{
-    Align2, Color32, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui, Widget, pos2, vec2,
+    Align2, Color32, Id, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Widget, pos2, vec2,
 };
 use std::{
     f32::consts::{FRAC_PI_2, TAU},
     fmt::Debug,
     hash::Hash,
 };
+
+/// Levels of the default palette, from an empty cell to the accent color.
+const LEVELS: usize = 5;
+/// Columns that fade in together while the grid appears from left to right.
+const AT_ONCE: f32 = 6.;
 
 /// Column-major levels. Missing cells use level zero, excess data is ignored.
 #[must_use]
@@ -36,6 +44,7 @@ impl<'a> ActivityGrid<'a> {
             style: WidgetStyle::default(),
         }
     }
+    /// Side of a square cell. Defaults to `Metrics::cell`.
     pub fn cell_size(mut self, cell: f32) -> Self {
         self.cell = Some(cell);
         self
@@ -44,10 +53,12 @@ impl<'a> ActivityGrid<'a> {
         self.gap = Some(gap);
         self
     }
+    /// One color per level starting from zero. Higher levels use the last color.
     pub fn colors(mut self, colors: &'a [Color32]) -> Self {
         self.colors = colors;
         self
     }
+    /// Tooltips in the order of the values.
     pub fn labels(mut self, labels: &'a [&'a str]) -> Self {
         self.labels = labels;
         self
@@ -70,7 +81,17 @@ impl Widget for ActivityGrid<'_> {
         if !ui.is_rect_visible(area) || !area.is_positive() {
             return r;
         }
-        let reveal = s.reveal(ui, id);
+        let default: [Color32; LEVELS] = std::array::from_fn(|i| {
+            let part = i as f32 / (LEVELS - 1) as f32;
+            s.t.surface.lerp_to_gamma(s.t.accent, part)
+        });
+        let colors = if self.colors.is_empty() {
+            &default
+        } else {
+            self.colors
+        };
+        let top = colors.len() - 1;
+        let front = s.reveal(ui, id) * (self.cols as f32 + AT_ONCE);
         let clip = area.intersect(ui.clip_rect());
         let p = ui.painter().with_clip_rect(clip);
         let range = |start: f32, end: f32, n: usize| {
@@ -89,16 +110,14 @@ impl Widget for ActivityGrid<'_> {
         let pointer = ui.input(|i| i.pointer.hover_pos());
         let mut hovered = None;
         for col in columns {
+            let reveal = fraction((front - col as f32) / AT_ONCE);
             for row in rows.clone() {
                 let index = col.saturating_mul(self.rows).saturating_add(row);
                 let level = self.values.get(index).copied().unwrap_or_default();
-                let color = if self.colors.is_empty() {
-                    const MAX_LEVEL: usize = 4;
-                    s.t.surface
-                        .lerp_to_gamma(s.t.accent, level.min(MAX_LEVEL) as f32 / MAX_LEVEL as f32)
-                } else {
-                    self.colors[level.min(self.colors.len() - 1)]
-                };
+                let shade = s.animate(ui, id.with(index), level.min(top) as f32);
+                // The palette may have become shorter while the shade was fading.
+                let low = (shade as usize).min(top);
+                let color = colors[low].lerp_to_gamma(colors[(low + 1).min(top)], shade.fract());
                 let offset = vec2(col as f32, row as f32) * pitch;
                 let square = Rect::from_min_size(area.min + offset, vec2(cell, cell));
                 p.rect_filled(
@@ -129,6 +148,7 @@ impl Widget for ActivityGrid<'_> {
     }
 }
 
+/// A compact trend scaled to its own minimum and maximum. The line draws itself once.
 #[must_use]
 pub struct Sparkline<'a> {
     key: Id,
@@ -197,6 +217,7 @@ impl Widget for Sparkline<'_> {
     }
 }
 
+/// A share of a whole from zero to one with a percentage in the center.
 #[must_use]
 pub struct RingProgress {
     key: Id,
@@ -222,8 +243,10 @@ impl Widget for RingProgress {
         let area = s.square(ui);
         let id = ui.make_persistent_id(("ring", self.key));
         let r = ui.interact(area, id, Sense::hover());
+        let goal = fraction(self.part);
+        r.widget_info(|| reading(ui, Role::ProgressIndicator, goal));
         if ui.is_rect_visible(area) && area.is_positive() {
-            let part = s.animate(ui, id, fraction(self.part));
+            let part = s.animate(ui, id, goal);
             let stroke = s.m.track.min(area.width() / 2.);
             ui.painter().circle_stroke(
                 area.center(),

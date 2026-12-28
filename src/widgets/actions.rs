@@ -1,6 +1,11 @@
-use super::{WidgetStyle, reserve, visual::drag};
-use crate::{focus, fraction, text};
-use egui::{Align2, Id, Key, Rect, Response, Role, Sense, Ui, Widget, WidgetInfo, vec2};
+use super::{
+    WidgetStyle, reserve,
+    visual::{Skin, drag},
+};
+use crate::{focus, focus_rect, fraction, text};
+use egui::{
+    Align2, CursorIcon, Id, Key, Rect, Response, Role, Sense, Ui, Widget, WidgetInfo, vec2,
+};
 use std::{fmt::Debug, hash::Hash, time::Duration};
 
 /// Check Response::changed for completion. A normal click is not confirmation.
@@ -61,7 +66,8 @@ impl Widget for HoldButton<'_> {
         let area = s.area(ui, s.t.height);
         let id = ui.make_persistent_id(("hold", self.key));
         let mut r = drag(ui, area, id);
-        let pointer = r.is_pointer_button_down_on();
+        // Confirmation is often destructive, so a context click must not count.
+        let pointer = r.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_down());
         let keyboard =
             r.has_focus() && ui.input(|i| i.key_down(Key::Space) || i.key_down(Key::Enter));
         let inside = keyboard || r.contains_pointer();
@@ -113,7 +119,8 @@ impl Widget for HoldButton<'_> {
     }
 }
 
-/// Move rows on drop or with the up/down arrows. No cloning of application items.
+/// Drag a row to a new place or move it with the up/down arrows. The held row follows the
+/// pointer and the others give way. Items change order on release, without cloning.
 #[must_use]
 pub struct ReorderList<'a, T> {
     key: Id,
@@ -133,81 +140,135 @@ impl<'a, T: AsRef<str>> ReorderList<'a, T> {
         self
     }
 }
+
+/// The row under the pointer and the place it would take if released now.
+#[derive(Clone, Copy)]
+struct Held {
+    from: usize,
+    to: usize,
+    offset: f32,
+}
+impl Held {
+    /// `step` is the distance between the tops of neighboring rows.
+    fn track(
+        ui: &Ui,
+        r: &Response,
+        list: Rect,
+        from: usize,
+        count: usize,
+        step: f32,
+    ) -> Option<Self> {
+        let primary = egui::PointerButton::Primary;
+        if !ui.is_enabled() || !(r.dragged_by(primary) || r.drag_stopped_by(primary)) {
+            return None;
+        }
+        let (now, origin) = ui.input(|i| (i.pointer.interact_pos(), i.pointer.press_origin()));
+        let now = now?;
+        let to = (((now.y - list.top()) / step) as usize).min(count - 1);
+        let steps = |place: usize| (place as f32 - from as f32) * step;
+        // The origin is gone in the frame of release: the row lands in its new place.
+        let offset = origin.map_or(steps(to), |origin| {
+            (now.y - origin.y).clamp(steps(0), steps(count - 1))
+        });
+        Some(Self { from, to, offset })
+    }
+
+    /// Rows between the old and the new place give way by one step.
+    fn shift(self, row: usize, step: f32) -> f32 {
+        if (self.from + 1..=self.to).contains(&row) {
+            -step
+        } else if (self.to..self.from).contains(&row) {
+            step
+        } else {
+            0.
+        }
+    }
+}
+
+/// Up and down arrows move the focused row by one place.
+fn keyboard_move(ui: &Ui, r: &Response, row: usize, count: usize) -> Option<usize> {
+    if !ui.is_enabled() || !r.has_focus() {
+        return None;
+    }
+    let filter = egui::EventFilter {
+        vertical_arrows: true,
+        ..Default::default()
+    };
+    ui.memory_mut(|m| m.set_focus_lock_filter(r.id, filter));
+    ui.input_mut(|input| {
+        if input.consume_key(egui::Modifiers::NONE, Key::ArrowUp) {
+            Some(row.saturating_sub(1))
+        } else if input.consume_key(egui::Modifiers::NONE, Key::ArrowDown) {
+            Some((row + 1).min(count - 1))
+        } else {
+            None
+        }
+    })
+}
+
+fn paint_row(ui: &Ui, s: Skin, r: &Response, row: Rect, label: &str) {
+    let p = ui.painter();
+    let fill = s.t.surface.lerp_to_gamma(s.t.ink, s.feedback(ui, r));
+    p.rect_filled(row, s.t.radius, fill);
+    let grip = row.left_center() + vec2(s.t.gap * 2., 0.);
+    for dy in [-s.m.stroke, s.m.stroke] {
+        p.hline(
+            grip.x - s.t.gap / 2. ..=grip.x + s.t.gap / 2.,
+            grip.y + dy,
+            egui::Stroke::new(s.m.stroke, s.t.muted),
+        );
+    }
+    text(label)
+        .size(s.t.font_size)
+        .color(s.t.ink)
+        .width((row.width() - s.t.gap * 5.).max(0.))
+        .at(p, grip + vec2(s.t.gap * 2., 0.), Align2::LEFT_CENTER);
+    focus_rect(ui, r, row, s.t.radius);
+}
+
 impl<T: AsRef<str>> Widget for ReorderList<'_, T> {
     fn ui(self, ui: &mut Ui) -> Response {
         let s = self.style.resolve(ui);
         let id = ui.make_persistent_id(("reorder", self.key));
         let count = self.items.len();
         let height = s.height.unwrap_or(s.t.height).max(1.);
-        let stride = height + s.t.gap;
-        let area = reserve(ui, s.width, count as f32 * stride - s.t.gap);
+        let step = height + s.t.gap;
+        let area = reserve(ui, s.width, count as f32 * step - s.t.gap);
+        let place = |i: usize| {
+            let top = area.min + vec2(0., i as f32 * step);
+            Rect::from_min_size(top, vec2(area.width(), height))
+        };
         let mut group = ui.interact(area, id, Sense::hover());
         let mut movement = None;
+        let mut held = None;
+        let mut rows = Vec::with_capacity(count);
         for (i, item) in self.items.iter().enumerate() {
-            let row = Rect::from_min_size(
-                area.min + vec2(0., i as f32 * stride),
-                vec2(area.width(), height),
-            );
-            let r = drag(ui, row, id.with(i)).on_hover_cursor(egui::CursorIcon::Grab);
+            let r = drag(ui, place(i), id.with(i)).on_hover_cursor(CursorIcon::Grab);
             r.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), item.as_ref()));
-            if ui.is_enabled() && r.has_focus() {
-                ui.memory_mut(|m| {
-                    m.set_focus_lock_filter(
-                        r.id,
-                        egui::EventFilter {
-                            vertical_arrows: true,
-                            ..Default::default()
-                        },
-                    )
-                });
-                let next = ui.input_mut(|input| {
-                    if input.consume_key(egui::Modifiers::NONE, Key::ArrowUp) {
-                        Some(i.saturating_sub(1))
-                    } else if input.consume_key(egui::Modifiers::NONE, Key::ArrowDown) {
-                        Some((i + 1).min(count - 1))
-                    } else {
-                        None
-                    }
-                });
-                if let Some(to) = next {
-                    movement = Some((i, to));
-                }
+            if let Some(to) = keyboard_move(ui, &r, i, count) {
+                movement = Some((i, to));
             }
-            if ui.is_enabled()
-                && (r.dragged() || r.drag_stopped())
-                && let Some(pos) = ui.input(|input| input.pointer.interact_pos())
-            {
-                let to = (((pos.y - area.top()) / stride) as usize).min(count - 1);
+            if let Some(row) = Held::track(ui, &r, area, i, count, step) {
                 if r.drag_stopped() {
-                    movement = Some((i, to));
-                } else {
-                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-                    let y = area.top() + to as f32 * stride + if to > i { height } else { 0. };
-                    ui.painter().hline(
-                        area.x_range(),
-                        y,
-                        egui::Stroke::new(s.m.stroke, s.t.accent),
-                    );
+                    movement = Some((i, row.to));
                 }
+                ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+                held = Some(row);
             }
-            let fill = s.t.surface.lerp_to_gamma(s.t.ink, s.feedback(ui, &r));
-            let p = ui.painter();
-            p.rect_filled(row, s.t.radius, fill);
-            let grip = row.left_center() + vec2(s.t.gap * 2., 0.);
-            for dy in [-s.m.stroke, s.m.stroke] {
-                p.hline(
-                    grip.x - s.t.gap / 2. ..=grip.x + s.t.gap / 2.,
-                    grip.y + dy,
-                    egui::Stroke::new(s.m.stroke, s.t.muted),
-                );
+            rows.push(r);
+        }
+        // Once released, items already stand in their new places, so nothing slides back.
+        let seconds = if held.is_some() { s.seconds } else { 0. };
+        for (i, (item, r)) in self.items.iter().zip(&rows).enumerate() {
+            let shift = held.map_or(0., |h| h.shift(i, step));
+            let y = s.ease.animate(ui.ctx(), r.id.with("shift"), shift, seconds);
+            if held.is_none_or(|h| h.from != i) {
+                paint_row(ui, s, r, place(i).translate(vec2(0., y)), item.as_ref());
             }
-            text(item.as_ref())
-                .size(s.t.font_size)
-                .color(s.t.ink)
-                .width((area.width() - s.t.gap * 5.).max(0.))
-                .at(p, grip + vec2(s.t.gap * 2., 0.), Align2::LEFT_CENTER);
-            focus(ui, &r, s.t.radius);
-            group = group.union(r);
+        }
+        if let Some(Held { from, offset, .. }) = held {
+            let row = place(from).translate(vec2(0., offset));
+            paint_row(ui, s, &rows[from], row, self.items[from].as_ref());
         }
         if let Some((from, to)) = movement
             && from != to
@@ -219,8 +280,10 @@ impl<T: AsRef<str>> Widget for ReorderList<'_, T> {
             }
             ui.memory_mut(|m| m.request_focus(id.with(to)));
             group.mark_changed();
+        }
+        if rows.iter().any(Response::drag_stopped) || group.changed() {
             ui.ctx().request_repaint();
         }
-        group
+        rows.into_iter().fold(group, |group, r| group.union(r))
     }
 }

@@ -263,7 +263,7 @@ impl Control {
                 response.request_focus();
             }
             if response.has_focus() {
-                crate::controls::capture_arrows(ui, response.id);
+                capture_arrows(ui, response.id);
                 ui.input_mut(|i| {
                     let n = if delta > 0.0 { delta } else { 0.01 };
                     let mut pressed = |k| i.consume_key(egui::Modifiers::NONE, k);
@@ -419,7 +419,7 @@ pub(crate) fn selection(ui: &Ui, cells: &[Response]) -> Option<usize> {
         if !cell.has_focus() {
             continue;
         }
-        crate::controls::capture_arrows(ui, cell.id);
+        capture_arrows(ui, cell.id);
         let next = ui.input_mut(|input| {
             let mut pressed = |key| input.consume_key(egui::Modifiers::NONE, key);
             let n = cells.len();

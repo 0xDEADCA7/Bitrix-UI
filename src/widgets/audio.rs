@@ -1,6 +1,6 @@
-use super::visual::{Skin, WidgetStyle, adjust, drag, track};
+use super::visual::{Skin, WidgetStyle, adjust, drag, pointer, reading, track};
 use crate::{focus, fraction};
-use egui::{Id, Rect, Response, Sense, Ui, Widget, WidgetInfo, pos2, vec2};
+use egui::{Id, Rect, Response, Role, Sense, Ui, Widget, WidgetInfo, pos2, vec2};
 use std::{fmt::Debug, hash::Hash, time::Duration};
 
 /// Signed amplitudes and a normalized playhead, both owned by the application.
@@ -9,6 +9,7 @@ pub struct Waveform<'a> {
     key: Id,
     samples: &'a [f32],
     progress: &'a mut f32,
+    label: &'a str,
     style: WidgetStyle,
 }
 impl<'a> Waveform<'a> {
@@ -17,8 +18,14 @@ impl<'a> Waveform<'a> {
             key: Id::unique(key),
             samples,
             progress,
+            label: "Waveform",
             style: WidgetStyle::default(),
         }
+    }
+    /// Accessible name, supplied by the host in the interface language.
+    pub fn label(mut self, label: &'a str) -> Self {
+        self.label = label;
+        self
     }
     pub fn style(mut self, style: WidgetStyle) -> Self {
         self.style = style;
@@ -34,9 +41,7 @@ impl Widget for Waveform<'_> {
         if !area.is_positive() || !ui.is_rect_visible(area) {
             return r;
         }
-        let seek = r
-            .interact_pointer_pos()
-            .map(|p| fraction((p.x - area.left()) / area.width()));
+        let seek = pointer(ui, &r).map(|p| fraction((p.x - area.left()) / area.width()));
         if ui.is_enabled()
             && let Some(part) = seek.or_else(|| adjust(ui, &r, *self.progress))
             && part != *self.progress
@@ -45,7 +50,7 @@ impl Widget for Waveform<'_> {
             r.mark_changed();
         }
         let goal = fraction(*self.progress);
-        r.widget_info(|| WidgetInfo::slider(ui.is_enabled(), goal as f64, "Waveform"));
+        r.widget_info(|| WidgetInfo::slider(ui.is_enabled(), goal as f64, self.label));
         let mut live = s;
         if seek.is_some() {
             live.seconds = 0.;
@@ -53,7 +58,9 @@ impl Widget for Waveform<'_> {
         let played = live.animate(ui, id, goal);
         let hover = s.feedback(ui, &r);
         let idle = s.t.border.lerp_to_gamma(s.t.ink, hover);
-        bars(area, s, self.samples, |_, rect, level| {
+        // Short recordings repeat samples, so the track is always made of thin sticks.
+        let sticks = capacity(area, s);
+        bars(area, s, self.samples, sticks, |_, rect, level| {
             let h = (level * rect.height()).max(rect.width()).min(rect.height());
             let bar = Rect::from_center_size(rect.center(), vec2(rect.width(), h));
             let x = (bar.center().x - area.left()) / area.width();
@@ -92,7 +99,8 @@ impl Widget for Spectrum<'_> {
         let id = ui.make_persistent_id(("spectrum", self.key));
         let r = ui.interact(area, id, Sense::hover());
         if ui.is_rect_visible(area) {
-            bars(area, s, self.levels, |index, mut bar, level| {
+            let count = capacity(area, s).min(self.levels.len());
+            bars(area, s, self.levels, count, |index, mut bar, level| {
                 let part = s.animate(ui, id.with(index), level);
                 bar.set_top(bar.bottom() - (part * bar.height()).max(s.m.stroke).min(bar.height()));
                 ui.painter().rect_filled(
@@ -105,25 +113,43 @@ impl Widget for Spectrum<'_> {
         r
     }
 }
-fn bars(area: Rect, s: Skin, samples: &[f32], mut paint: impl FnMut(usize, Rect, f32)) {
+
+/// How many bars of the token width fit side by side.
+fn capacity(area: Rect, s: Skin) -> usize {
+    let gap = s.m.bar_gap.max(0.);
+    (((area.width() + gap) / (s.m.bar.max(1.) + gap)).floor() as usize).max(1)
+}
+
+fn bars(
+    area: Rect,
+    s: Skin,
+    samples: &[f32],
+    count: usize,
+    mut paint: impl FnMut(usize, Rect, f32),
+) {
     if samples.is_empty() || !area.is_positive() {
         return;
     }
     let gap = s.m.bar_gap.max(0.);
-    let capacity = ((area.width() + gap) / (s.m.bar.max(1.) + gap)).floor() as usize;
-    let n = capacity.max(1).min(samples.len());
-    let stride = (area.width() + gap) / n as f32;
-    for i in 0..n {
-        let bucket = &samples[i * samples.len() / n..(i + 1) * samples.len() / n];
-        let peak = bucket.iter().map(|v| fraction(v.abs())).fold(0., f32::max);
+    let stride = (area.width() + gap) / count as f32;
+    // A whole width keeps every bar equally thick after rounding to pixels.
+    let width = (stride - gap).round().max(1.);
+    for i in 0..count {
+        let start = i * samples.len() / count;
+        let end = ((i + 1) * samples.len() / count).max(start + 1);
+        let peak = samples[start..end]
+            .iter()
+            .map(|v| fraction(v.abs()))
+            .fold(0., f32::max);
         let bar = Rect::from_min_size(
             area.min + vec2(i as f32 * stride, 0.),
-            vec2(stride - gap, area.height()),
+            vec2(width, area.height()),
         );
         paint(i, bar, peak);
     }
 }
 
+/// The current level with a marker that holds the recent peak.
 #[must_use]
 pub struct LevelMeter {
     key: Id,
@@ -140,6 +166,7 @@ impl LevelMeter {
             style: WidgetStyle::default(),
         }
     }
+    /// Seconds before the peak marker falls back to the current level.
     pub fn peak_hold(mut self, seconds: f32) -> Self {
         self.hold = Some(seconds);
         self
@@ -169,11 +196,12 @@ impl Widget for LevelMeter {
         let area = s.area(ui, s.t.height);
         let id = ui.make_persistent_id(("meter", self.key));
         let r = ui.interact(area, id, Sense::hover());
+        let level = fraction(self.level);
+        r.widget_info(|| reading(ui, Role::Meter, level));
         if !ui.is_rect_visible(area) || !area.is_positive() {
             return r;
         }
         let now = ui.input(|i| i.time);
-        let level = fraction(self.level);
         let hold = self.hold.unwrap_or(s.m.peak_hold).max(0.);
         let peak = ui.data_mut(|d| {
             let state = d.get_temp_mut_or_default::<Peak>(id);

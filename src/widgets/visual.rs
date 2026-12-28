@@ -1,6 +1,8 @@
 use super::{Tokens, reserve};
 use crate::{Easing, Effects, Metrics, Theme, fraction, theme::duration};
-use egui::{Color32, Id, Key, Rect, Response, Sense, Stroke, Ui, Vec2, vec2};
+use egui::{
+    Color32, Id, Key, Pos2, Rect, Response, Role, Sense, Stroke, Ui, Vec2, WidgetInfo, vec2,
+};
 
 /// Local overrides, resolved against the nearest Tokens scope and the context theme.
 #[derive(Clone, Copy, Default, Debug)]
@@ -107,6 +109,12 @@ pub(super) fn drag(ui: &Ui, area: Rect, id: Id) -> Response {
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
+/// Where the primary button holds the widget. Other buttons must not change values.
+pub(super) fn pointer(ui: &Ui, r: &Response) -> Option<Pos2> {
+    let primary = ui.input(|i| i.pointer.primary_down() || i.pointer.primary_released());
+    r.interact_pointer_pos().filter(|_| primary)
+}
+
 pub(super) fn adjust(ui: &Ui, r: &Response, part: f32) -> Option<f32> {
     if !r.has_focus() || !ui.is_enabled() {
         return None;
@@ -128,6 +136,14 @@ pub(super) fn adjust(ui: &Ui, r: &Response, part: f32) -> Option<f32> {
             None
         }
     })
+}
+
+/// What a screen reader announces for a read-only share of a whole.
+pub(super) fn reading(ui: &Ui, role: Role, part: f32) -> WidgetInfo {
+    WidgetInfo {
+        value: Some(f64::from(part)),
+        ..WidgetInfo::labeled(role, ui.is_enabled(), format!("{:.0}%", part * 100.))
+    }
 }
 
 pub(super) fn arc(ui: &Ui, r: Rect, angles: std::ops::RangeInclusive<f32>, stroke: Stroke) {

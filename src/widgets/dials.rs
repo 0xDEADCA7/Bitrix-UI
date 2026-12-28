@@ -1,11 +1,11 @@
 use super::{
     WidgetStyle,
-    visual::{adjust, arc, drag, track},
+    visual::{adjust, arc, drag, pointer, track},
 };
 use crate::{focus, fraction};
 use egui::{Id, Rect, Response, Stroke, Ui, Vec2, Widget, WidgetInfo, pos2, vec2};
 use std::{
-    f32::consts::{FRAC_PI_2, FRAC_PI_4, PI},
+    f32::consts::{FRAC_PI_2, FRAC_PI_4, PI, TAU},
     fmt::Debug,
     hash::Hash,
     ops::RangeInclusive,
@@ -17,6 +17,7 @@ pub struct Knob<'a> {
     key: Id,
     value: &'a mut f32,
     range: RangeInclusive<f32>,
+    label: &'a str,
     style: WidgetStyle,
 }
 impl<'a> Knob<'a> {
@@ -25,8 +26,14 @@ impl<'a> Knob<'a> {
             key: Id::unique(key),
             value,
             range,
+            label: "Knob",
             style: WidgetStyle::default(),
         }
+    }
+    /// Accessible name, supplied by the host in the interface language.
+    pub fn label(mut self, label: &'a str) -> Self {
+        self.label = label;
+        self
     }
     pub fn style(mut self, style: WidgetStyle) -> Self {
         self.style = style;
@@ -39,11 +46,28 @@ const START: f32 = -FRAC_PI_2 - SWEEP / 2.;
 fn knob_part(delta: Vec2) -> f32 {
     let angle = delta.angle();
     let angle = if angle > FRAC_PI_2 {
-        angle - std::f32::consts::TAU
+        angle - TAU
     } else {
         angle
     };
     fraction((angle - START) / SWEEP)
+}
+
+/// Follow the pointer by the shortest turn. The result is not limited to the range, so a drag
+/// past either end waits there instead of jumping across the dead zone to the other one.
+fn unwind(turn: f32, delta: Vec2) -> f32 {
+    let gap = delta.angle() - START - turn * SWEEP;
+    turn + (gap - TAU * (gap / TAU).round()) / SWEEP
+}
+
+fn drag_part(ui: &Ui, r: &Response, delta: Vec2) -> f32 {
+    let id = r.id.with("turn");
+    let turn = ui.data_mut(|d| {
+        let turn = d.get_temp_mut_or_insert_with(id, || knob_part(delta));
+        *turn = unwind(*turn, delta);
+        *turn
+    });
+    fraction(turn)
 }
 
 impl Widget for Knob<'_> {
@@ -57,12 +81,14 @@ impl Widget for Knob<'_> {
         let active = ui.is_enabled() && span.is_finite() && span != 0.;
         let mut part = fraction((*self.value - lo) / span);
         if active {
-            let pointer = r
-                .interact_pointer_pos()
+            let turned = pointer(ui, &r)
                 .map(|pos| pos - area.center())
                 .filter(|v| v.length() > s.m.stroke)
-                .map(knob_part);
-            if let Some(next) = pointer.or_else(|| adjust(ui, &r, part)) {
+                .map(|delta| drag_part(ui, &r, delta));
+            if !r.is_pointer_button_down_on() {
+                ui.data_mut(|d| d.remove::<f32>(r.id.with("turn")));
+            }
+            if let Some(next) = turned.or_else(|| adjust(ui, &r, part)) {
                 part = next;
                 let value = egui::lerp(lo..=hi, part);
                 if value != *self.value {
@@ -71,7 +97,7 @@ impl Widget for Knob<'_> {
                 }
             }
         }
-        r.widget_info(|| WidgetInfo::slider(active, *self.value as f64, "Knob"));
+        r.widget_info(|| WidgetInfo::slider(active, *self.value as f64, self.label));
         if ui.is_rect_visible(area) && area.is_positive() {
             let mut live = s;
             if r.is_pointer_button_down_on() {
@@ -104,6 +130,7 @@ pub struct RangeSlider<'a> {
     key: Id,
     values: &'a mut [f32; 2],
     range: RangeInclusive<f32>,
+    labels: [&'a str; 2],
     style: WidgetStyle,
 }
 impl<'a> RangeSlider<'a> {
@@ -116,8 +143,14 @@ impl<'a> RangeSlider<'a> {
             key: Id::unique(key),
             values,
             range,
+            labels: ["Minimum", "Maximum"],
             style: WidgetStyle::default(),
         }
+    }
+    /// Accessible names of the two thumbs, supplied by the host in the interface language.
+    pub fn labels(mut self, min: &'a str, max: &'a str) -> Self {
+        self.labels = [min, max];
+        self
     }
     pub fn style(mut self, style: WidgetStyle) -> Self {
         self.style = style;
@@ -149,8 +182,7 @@ impl Widget for RangeSlider<'_> {
         let mut handles = [drag(ui, left, id.with(0)), drag(ui, right, id.with(1))];
         for (i, r) in handles.iter_mut().enumerate() {
             if active {
-                let target = r
-                    .interact_pointer_pos()
+                let target = pointer(ui, r)
                     .map(|p| fraction((p.x - rail.left()) / rail.width()))
                     .or_else(|| adjust(ui, r, parts[i]));
                 if let Some(next) = target {
@@ -166,9 +198,7 @@ impl Widget for RangeSlider<'_> {
                     }
                 }
             }
-            r.widget_info(|| {
-                WidgetInfo::slider(active, self.values[i] as f64, ["Minimum", "Maximum"][i])
-            });
+            r.widget_info(|| WidgetInfo::slider(active, self.values[i] as f64, self.labels[i]));
         }
         let mut live = s;
         if handles.iter().any(Response::is_pointer_button_down_on) {

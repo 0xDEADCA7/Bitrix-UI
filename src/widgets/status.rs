@@ -1,6 +1,9 @@
 use super::{WidgetStyle, visual::track};
 use crate::{Icon, Theme, fraction, icon, text, theme::duration};
-use egui::{Align2, Id, Rect, Response, Sense, Stroke, Ui, Widget, vec2};
+use egui::{
+    Align2, Color32, Id, Mesh, Rect, Response, Role, Sense, Stroke, Ui, Widget, WidgetInfo, pos2,
+    vec2,
+};
 use std::{fmt::Debug, hash::Hash, time::Duration};
 
 /// A portrait and two text placeholders share one continuous band of light.
@@ -16,6 +19,24 @@ impl LoadingCard {
     pub fn style(mut self, style: WidgetStyle) -> Self {
         self.style = style;
         self
+    }
+}
+
+/// Fill a rounded shape column by column, so one mesh carries the whole gradient.
+fn gradient(mesh: &mut Mesh, shape: Rect, radius: f32, step: f32, color: impl Fn(f32) -> Color32) {
+    let columns = (shape.width() / step).ceil().max(1.) as usize;
+    for i in 0..=columns {
+        let x = egui::lerp(shape.x_range(), i as f32 / columns as f32);
+        let edge = (x - shape.left()).min(shape.right() - x);
+        let side = (radius - edge).clamp(0., radius);
+        let inset = radius - (radius * radius - side * side).sqrt();
+        let next = mesh.vertices.len() as u32;
+        mesh.colored_vertex(pos2(x, shape.top() + inset), color(x));
+        mesh.colored_vertex(pos2(x, shape.bottom() - inset), color(x));
+        if i > 0 {
+            mesh.add_triangle(next - 2, next - 1, next);
+            mesh.add_triangle(next - 1, next, next + 1);
+        }
     }
 }
 
@@ -52,6 +73,7 @@ impl Widget for LoadingCard {
             )
         };
         let p = ui.painter();
+        let mut light = Mesh::default();
         for shape in [
             portrait,
             line(crate::theme::TITLE_FILL, -s.t.gap),
@@ -62,26 +84,14 @@ impl Widget for LoadingCard {
             }
             p.rect_filled(shape, s.t.radius, s.t.surface);
             if animate && band > 0. {
-                // Clip only the moving band. Every strip retains the original rounded outline.
-                let start = (center - band).max(shape.left()).floor();
-                let end = (center + band).min(shape.right()).ceil();
-                let mut x = start;
-                while x < end {
-                    let width = s.m.stroke.max(1.);
-                    let clip = Rect::from_min_size(
-                        egui::pos2(x, shape.top()),
-                        vec2(width, shape.height()),
-                    );
+                let radius = f32::from(s.t.radius).min(shape.size().min_elem() / 2.);
+                gradient(&mut light, shape, radius, s.m.stroke.max(1.), |x| {
                     let strength = (1. - (x - center).abs() / band).max(0.) * depth;
-                    p.with_clip_rect(clip.intersect(p.clip_rect())).rect_filled(
-                        shape,
-                        s.t.radius,
-                        s.t.surface.lerp_to_gamma(s.t.border, strength),
-                    );
-                    x += width;
-                }
+                    s.t.surface.lerp_to_gamma(s.t.border, strength)
+                });
             }
         }
+        p.add(egui::Shape::mesh(light));
         r
     }
 }
@@ -114,6 +124,12 @@ impl Widget for Stepper<'_> {
         let area = s.area(ui, s.m.card_height);
         let id = ui.make_persistent_id(("steps", self.key));
         let r = ui.interact(area, id, Sense::hover());
+        r.widget_info(|| {
+            let label = self.labels.get(self.current).copied().unwrap_or_default();
+            let place = (self.current + 1).min(self.labels.len());
+            let label = format!("{place}/{} {label}", self.labels.len());
+            WidgetInfo::labeled(Role::Label, ui.is_enabled(), label)
+        });
         if !ui.is_rect_visible(area) || self.labels.is_empty() || !area.is_positive() {
             return r;
         }
@@ -202,6 +218,8 @@ impl ToastStack {
                 return false;
             }
             let area = s.area(ui, s.t.height);
+            ui.interact(area, ui.auto_id_with("toast"), Sense::hover())
+                .widget_info(|| WidgetInfo::labeled(Role::Status, true, &notice.message));
             let anim = f64::from(s.seconds.max(0.));
             let visible = ui.is_rect_visible(area);
             let delay = if visible && remaining > anim {

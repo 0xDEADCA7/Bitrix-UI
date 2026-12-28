@@ -1,6 +1,6 @@
 use super::WidgetStyle;
 use crate::text;
-use egui::{Align2, Id, Rect, Response, Sense, Ui, Widget, vec2};
+use egui::{Align2, Id, Rect, Response, Role, Sense, Ui, Widget, WidgetInfo, vec2};
 use std::{fmt::Debug, hash::Hash};
 
 /// Only changed places roll. Integer storage preserves the units of large counters.
@@ -36,6 +36,7 @@ impl Widget for AnimatedCounter {
         let size = s.m.counter_size;
         let area = s.area(ui, size + s.t.gap);
         let r = ui.interact(area, id, Sense::hover());
+        r.widget_info(|| WidgetInfo::labeled(Role::Label, ui.is_enabled(), self.value));
         if !ui.is_rect_visible(area) {
             return r;
         }
@@ -70,7 +71,9 @@ impl Widget for AnimatedCounter {
             columns = new.len();
         }
         let advance = (size * crate::theme::DIGIT_ADVANCE).min(area.width() / columns as f32);
-        let first = area.left_center() + vec2(advance * (columns as f32 - 0.5), 0.);
+        // The units slide along with the first digit instead of jumping by a whole column.
+        let places = egui::lerp(old.len() as f32..=new.len() as f32, part);
+        let first = area.left_center() + vec2(advance * (places - 0.5), 0.);
         for i in 0..columns {
             let center = first - vec2(i as f32 * advance, 0.);
             let slot = Rect::from_center_size(center, vec2(advance, area.height()));

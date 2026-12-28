@@ -56,7 +56,10 @@ impl Default for Gallery {
                 (x * 0.42).sin().abs() * 0.22 + ((x * 0.13).sin() * (x * 0.76).cos()).abs() * 0.78
             }),
             levels: [0.; BANDS],
-            activity: std::array::from_fn(|i| (i * i / 13 + i * 31 + i / 5) % 7usize),
+            activity: std::array::from_fn(|i| {
+                let level = (i * i / 13 + i * 31 + i / 5) % 7;
+                if level > 4 { 0 } else { level }
+            }),
         };
         gallery.refresh();
         gallery
@@ -68,12 +71,6 @@ impl Gallery {
             let x = i as f32 + self.count as f32;
             self.volume * (0.1 + 0.68 * (x * 0.18).sin().abs() + 0.22 * (x * 3.49).cos().abs())
         });
-        self.activity.rotate_left(WEEK);
-        for value in &mut self.activity {
-            if *value > 4 {
-                *value = 0;
-            }
-        }
     }
     pub fn component(&mut self, ui: &mut Ui, name: &str) {
         match name {
@@ -166,6 +163,7 @@ impl Gallery {
         {
             self.count += 37;
             self.progress = (self.progress + 0.11).fract();
+            self.activity.rotate_left(WEEK);
             self.refresh();
             ui.ctx().request_repaint();
         }
