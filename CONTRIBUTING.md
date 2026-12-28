@@ -14,7 +14,7 @@ cargo test --locked
 cargo doc --locked --no-deps
 ```
 
-Open `target/doc/bitrix_ui/index.html` under the active Cargo target directory. `cargo test` also compiles the examples in [GUIDE.md](GUIDE.md). When you change a widget, check it in the [playground](playground/README.md). The unit test covers icon buffer size, the main square width and QR construction.
+Open `target/doc/bitrix_ui/index.html` under the active Cargo target directory. `cargo test` also compiles the examples in [GUIDE.md](GUIDE.md). When you change a widget, check it in the [playground](playground/README.md). The integration tests exercise keyboard focus, pointer input, curves, font coverage and narrow layouts. Run the playground checks with `cargo clippy --locked --manifest-path playground/Cargo.toml --target wasm32-unknown-unknown -- -D warnings`.
 
 ## Review checklist
 

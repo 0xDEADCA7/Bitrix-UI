@@ -26,3 +26,7 @@ Open <http://localhost:8000>.
 ## Deploy
 
 Pushes to `main` build and deploy the page with [pages.yml](../.github/workflows/pages.yml). In a fork, first set **Settings → Pages → Source** to **GitHub Actions**.
+
+## Offline build
+
+After running wasm-bindgen, run `python offline.py ../Bitrix-UI.html` from this folder. Open the resulting file directly in a modern WebGL browser. The file embeds the Rust module, JS bindings, styles, fonts, mark and licenses. Links to GitHub require a connection. Use sample values only, as the preview, properties and generated snippets share the same data.

@@ -8,10 +8,10 @@ Run these commands in the consuming Rust project.
 
 ```sh
 cargo add egui@0.38.1
-cargo add --git https://github.com/0xDEADCA7/Bitrix-UI --tag v0.1.0
+cargo add --path ../Bitrix-UI
 ```
 
-For a sibling checkout use `cargo add --path ../bitrix-ui` instead.
+Adjust the path to your checkout. The published v0.1.0 tag predates these additions.
 
 If the app uses eframe, choose eframe 0.38 and check `cargo tree -d` for conflicting egui versions. The host provides a window and calls widget functions each frame.
 
@@ -165,7 +165,82 @@ fn choose(ui: &egui::Ui, selected: &mut usize) -> bool {
 
 ## 5. Reuse transfer visuals
 
-- `waiting`, `done`, `failed` and `progress` paint at x = 24, y = 56. Pass a finite fraction between 0 and 1 to `progress`. The label uses the raw input.
+- `waiting`, `done`, `failed` and `progress` paint at x = 24, y = 56. Pass a finite fraction between 0 and 1 to `progress`. The label and mosaic use the same clamped input. NaN maps to zero.
 - `pin_cells` displays up to six ASCII digits. Handle keyboard input, paste and submission in the host.
-- `Qr::new` returns `None` if encoding fails. Offer a copyable link in that case. Use `is_for` to check a cached code. The symbol is 312 points wide and centered in the supplied plate. Use the original 392-point square to retain its margin.
+- `Qr::new` returns `None` if encoding fails. Offer a copyable link in that case. Use `is_for` to check a cached code. The symbol scales with the smaller side of the plate, preserving its original 312/392 ratio. Small or dense codes may become unreadable. Check at the target screen scale.
 - `choice` takes two widths and a right-center anchor. Allow another 6 points for the container and 38 points of height. A true value selects the right option.
+
+## 6. Fonts, icons and motion presets
+
+Call `fonts` at startup. When your app already builds its own font definitions, call `register_fonts(&mut defs)` before `ctx.set_fonts(defs)`. The named families have a proportional fallback chain. `Typeface::Mono` selects JetBrains Mono. You can still select egui's original `FontFamily::Monospace`. See [font sources and icon coverage](assets/README.md).
+
+```rust
+use bitrix_ui::{Effects, Easing, IconSet, Motion, Theme, Typeface, fonts};
+
+fn setup(ctx: &egui::Context, reduced_motion: bool) {
+    fonts(ctx);
+    Theme {
+        family: Typeface::Onest.family(),
+        motion: if reduced_motion { Motion::OFF } else { Motion::default().speed(1.25) },
+        ..Default::default()
+    }.install(ctx);
+    IconSet::Tabler.install(ctx);
+    Effects {
+        toggle: Easing::Smooth,
+        hover: Easing::EaseOut,
+        progress: Easing::Linear,
+        pulse_depth: 0.6,
+        focus_width: 2.0,
+        ..Default::default()
+    }.install(ctx);
+}
+```
+
+Install settings once or when preferences change. The three installers request a repaint. For one glyph use `icon_with` with `IconSet::Bitrix`, `Tabler` or `Phosphor`. For one label, use `text(...).family(Typeface::Manrope.family())`. To adjust character spacing, line height or the overflow marker, use `Text::at_with` and `TextLayout`.
+
+## 7. Forms and feedback
+
+Pass the same key across frames, even if the caption changes. Each control uses the surrounding UI's ID scope. Existing functions with label-based IDs can be wrapped in `ui.push_id`. Use `button_with_id` and `switch_in` to decouple focus and animation state from translated labels.
+
+```rust
+use bitrix_ui::{Control, ControlStyle, Easing, rect};
+
+fn form(ui: &mut egui::Ui, name: &mut String, enabled: &mut bool, limit: &mut f32,
+        access: &mut usize, tab: &mut usize) {
+    let width = ui.available_width().min(360.0);
+    let at = |key: &'static str, y| Control::new(key, rect(0.0, y, width, 40.0));
+    at("sections", 0.0).tabs(ui, &["Account", "Files", "Access"], tab);
+    at("name", 48.0).text_field(ui, "Display name", name, false);
+    at("limit-enabled", 96.0).checkbox(ui, "Limit speed", enabled);
+    at("rate", 144.0).enabled(*enabled).slider(ui, "MB/s", limit, 0.0..=100.0, 0.5);
+    at("private", 192.0).radio(ui, "Private", access, 0);
+    at("team", 240.0).radio(ui, "Team", access, 1);
+    let style = ControlStyle {
+        radius: 5, easing: Some(Easing::EaseOut), duration: Some(0.18),
+        ..Default::default()
+    };
+    Control::new("upload", rect(0.0, 296.0, width, 8.0))
+        .style(style).progress_bar(ui, 0.64);
+    Control::new("state", rect(0.0, 320.0, 112.0, 32.0)).badge(ui, "Uploading");
+    Control::new("busy", rect(120.0, 320.0, 32.0, 32.0)).spinner(ui);
+}
+```
+
+The example uses absolute coordinates. Reserve space separately when mixing with flow layout. Checkboxes, radio buttons, text fields, sliders and keyed switches return an egui response. Use `.changed()` for value changes. Tabs return a boolean. Tab and Shift+Tab move focus. Space or Enter activates focused choices. Tabs and sliders support horizontal arrows, Home and End. Sliders accept reversed ranges and continuous dragging with a zero step. Set `Control::enabled(false)` for a read-only control. A zero theme duration takes precedence over local durations.
+
+`DropdownStyle::show` adds row height, visible row count, type size, fill, corner and gap overrides. Arrow keys move the cursor and scroll long lists. The default opens up to eight rows.
+
+## 8. Responsive transfer screens
+
+```rust
+use bitrix_ui::{PinStyle, progress_in, rect};
+
+fn transfer(ui: &egui::Ui, id: u64, part: f32, pin: &str) {
+    let width = ui.available_width().min(392.0);
+    progress_in(ui, id, rect(0.0, 0.0, width, width), part);
+    PinStyle { count: 4, mask: Some('•'), gap: 6.0, ..Default::default() }
+        .paint(ui.painter(), rect(0.0, width + 16.0, width, 48.0), pin, true);
+}
+```
+
+Use separate keys and rectangles for concurrent transfers. `waiting_in`, `done_in`, `failed_in` and `progress_in` center a square inside the supplied bounds. The legacy functions use the original screen coordinates. PIN displays support up to 64 cells. Masking changes the drawing only. Keep real credentials out of the playground and generated snippets.

@@ -29,8 +29,11 @@
     <div>
       <div class="bar"><h2>Theme</h2><button id="reset">Reset</button></div>
       <fieldset><legend>Accent</legend><div class="palette"></div></fieldset>
-      <fieldset><legend>Typeface</legend><div class="pick" id="font"><button value="Proportional">Geist</button><button value="Monospace">Mono</button></div></fieldset>
+      <label>Typeface<select id="font"><option>Geist</option><option>Manrope</option><option>Onest</option><option value="Mono">JetBrains Mono</option></select></label>
+      <label>Icons<select id="pack"><option>Bitrix</option><option>Tabler</option><option value="Phosphor">Phosphor Fill</option></select></label>
       <label class="toggle">Motion<input id="motion" type="checkbox"></label>
+      <label>Easing<select id="ease"><option>Linear</option><option>Smooth</option><option value="EaseOut">Ease out</option><option value="EaseIn">Ease in</option></select></label>
+      <label>Speed<span id="rate"></span><input type="range" min="0.25" max="3" step="0.25" value="1" id="speed"></label>
     </div>
   </aside>
 </main>

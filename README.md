@@ -23,13 +23,19 @@
 
 Bitrix UI is the component set behind [Bitrix Shift](https://github.com/0xDEADCA7/Bitrix-Shift). It covers buttons, switches, menus, PIN cells, QR codes and transfer states, drawn with egui and set in Geist. Restyle everything through one theme.
 
+## Extended controls
+
+This checkout adds eight [keyed controls](GUIDE.md#7-forms-and-feedback). Try checkboxes, radio buttons, tabs, text fields, sliders, badges, progress bars and spinners in the [local playground](playground/README.md). Select Geist, Onest, Manrope or JetBrains Mono and the Bitrix, Tabler or Phosphor Fill icon pack. [Licenses and coverage](assets/README.md)
+
+Use [motion presets](GUIDE.md#6-fonts-icons-and-motion-presets) or override easing and duration per control. The original APIs remain available. The examples below use a local checkout because the v0.1.0 release predates these changes.
+
 ## Quick start
 
-You need egui 0.38 and a Rust 2024 toolchain. Add the crate from GitHub.
+You need egui 0.38 and a Rust 2024 toolchain. Use the sibling checkout below.
 
 ```sh
 cargo add eframe@0.38
-cargo add --git https://github.com/0xDEADCA7/Bitrix-UI --tag v0.1.0
+cargo add --path ../Bitrix-UI
 ```
 
 Then replace `src/main.rs` and run `cargo run`.
@@ -77,7 +83,7 @@ fn main() -> eframe::Result {
 | [Transfer states](https://0xdeadca7.github.io/Bitrix-UI/#progress) | `waiting`, `progress`, `done`, `failed` |
 | [Variable-weight text](https://0xdeadca7.github.io/Bitrix-UI/#text) | `text` |
 
-Widgets take a rectangle or an anchor in egui points, so your app keeps control of the layout. PIN cells and transfer states use a fixed 440-point-wide frame. [Placing widgets in flexible panels →](GUIDE.md#3-place-a-button-in-a-flexible-panel)
+Widgets take a rectangle or an anchor in egui points, so your app keeps control of the layout. Use `PinStyle::paint` and the `*_in` transfer functions for custom bounds. [Placing widgets in flexible panels →](GUIDE.md#3-place-a-button-in-a-flexible-panel)
 
 ## Playground
 

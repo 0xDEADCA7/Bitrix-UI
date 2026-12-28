@@ -15,7 +15,11 @@ Bitrix UI is a Rust 2024 crate for egui 0.38. The host supplies the window, rend
 
 | Location | Responsibility |
 | --- | --- |
-| [src/lib.rs](src/lib.rs) | Public exports, metrics, fonts, text layout, vector icons, controls, QR encoding and transfer panels |
+| [src/lib.rs](src/lib.rs) | Public exports, original screen metrics and application mark |
+| [src/assets.rs](src/assets.rs), [assets](assets/README.md) | Font registration, fallback chains and icon selection |
+| [src/typography.rs](src/typography.rs), [src/icons.rs](src/icons.rs) | Text layout and glyph or vector drawing |
+| [src/buttons.rs](src/buttons.rs), [src/controls.rs](src/controls.rs), [src/dropdown.rs](src/dropdown.rs) | Hit testing, forms, keyboard selection and feedback |
+| [src/transfer.rs](src/transfer.rs), [src/qr.rs](src/qr.rs) | Scalable PIN, transfer and QR visuals |
 | [src/theme.rs](src/theme.rs) | Context theme storage, button overrides, motion settings and custom transitions |
 | [Cargo.toml](Cargo.toml) | egui, QR encoder and bundled Geist font dependencies |
 | [GUIDE.md](GUIDE.md) | Integration guide, compiled as documentation tests |
@@ -25,12 +29,12 @@ Bitrix UI is a Rust 2024 crate for egui 0.38. The host supplies the window, rend
 
 `Theme::install` stores a temporary value in one egui context and requests repaint. `Theme::current` returns a copy of the active configuration or the default theme. The host can replace it at runtime and must reinstall saved preferences on a new context.
 
-A text button uses its label as part of a global egui ID. Switches use their labels and segmented controls use their titles. Two visible controls of the same kind with identical labels can interfere across panels. Changing language may also reset focus or hover state. For lists, compose controls with `hit` and an explicit, stable record key. See the [repeated row example](GUIDE.md#repeated-rows).
+Widget IDs are scoped with `ui.make_persistent_id`. Legacy convenience functions use the caption inside that scope. For repeated or localized labels, use a stable application key with `Control`, `button_with_id`, `switch_in` or a surrounding `ui.push_id`. Keep one key per record and action.
 
 ## Rendering boundaries
 
 - **Typography.** `Text::at` creates a layout job with a variable weight axis, row limit, ellipsis and alignment. The renderer uses the selected family and its fallback chain.
 - **Color.** The theme supplies colors at paint time. Passing a color explicitly takes precedence. The QR painter uses the original light and dark constants to preserve contrast.
-- **Geometry.** Reusable controls accept rectangles or anchors. The transfer screens share a fixed 392-point square inside the original 440 × 692 frame. A host with flexible panels can use the primitives directly.
-- **Motion.** egui stores interpolation state. `Motion` supplies timings. The waiting indicator samples time and requests a redraw after 16 ms while its pulse is active. The progress helper has one shared animation ID per context.
+- **Geometry.** Reusable controls accept rectangles or anchors. The original transfer functions delegate to rectangle-based variants. Those center a square and scale the contents relative to 392 points.
+- **Motion.** The context stores independent interpolation state by widget ID. `Motion` supplies timings and `Effects` provides easing, focus and feedback settings. The waiting indicator samples time and requests a redraw after 16 ms while its pulse is active. Each `progress_in` instance uses its own key.
 - **Data.** A `Qr` owns its original string and encoded cells. The host can cache it until the string changes. PIN input, link generation, validation and any data transfer belong to the host.

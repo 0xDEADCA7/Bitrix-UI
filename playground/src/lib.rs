@@ -47,7 +47,7 @@ impl Gallery {
         }
     }
 
-    pub fn theme(&self, accent: u32, motion: bool, mono: bool) {
+    pub fn theme(&self, accent: u32, speed: f32, face: &str, pack: &str, ease: &str) {
         if let Some(app) = self.0.app_mut::<Demo>() {
             let [_, r, g, b] = accent.to_be_bytes();
             let mut t = Theme {
@@ -55,12 +55,33 @@ impl Gallery {
                 ..Default::default()
             };
             t.secondary.ink = Some(TEXT);
-            if mono {
-                t.family = egui::FontFamily::Monospace;
+            t.family = match face {
+                "Manrope" => Typeface::Manrope,
+                "Onest" => Typeface::Onest,
+                "Mono" => Typeface::Mono,
+                _ => Typeface::Geist,
             }
-            if !motion {
-                t.motion = Motion::OFF;
+            .family();
+            match pack {
+                "Tabler" => IconSet::Tabler,
+                "Phosphor" => IconSet::Phosphor,
+                _ => IconSet::Bitrix,
             }
+            .install(&app.ctx);
+            let curve = match ease {
+                "Smooth" => Easing::Smooth,
+                "EaseOut" => Easing::EaseOut,
+                "EaseIn" => Easing::EaseIn,
+                _ => Easing::Linear,
+            };
+            Effects {
+                hover: curve,
+                toggle: curve,
+                progress: curve,
+                ..Default::default()
+            }
+            .install(&app.ctx);
+            t.motion = t.motion.speed(speed);
             t.install(&app.ctx);
         }
     }
@@ -161,7 +182,66 @@ impl Demo {
         let mid = pos2(220.0, 252.0);
         let label = self.get("label");
         let area = Rect::from_center_size(mid, vec2(self.num("width"), self.num("height")));
+        let control = Control::new(&self.page, area)
+            .enabled(!self.on("disabled"))
+            .style(ControlStyle {
+                radius: self.num("radius") as u8,
+                size: self.num("size"),
+                ..Default::default()
+            });
+        let side = self.num("side");
+        let panel = Rect::from_center_size(mid, vec2(side, side));
         match self.page.as_str() {
+            "checkbox" => {
+                let mut value = self.on("on");
+                if control.checkbox(ui, &label, &mut value).changed() {
+                    self.report("on", value);
+                }
+            }
+            "radio" => {
+                let mut at = self.num("selected") as usize;
+                for (i, name) in ["Private", "Team", "Anyone"].iter().enumerate() {
+                    let r = Rect::from_center_size(
+                        mid + vec2(0.0, (i as f32 - 1.0) * 44.0),
+                        vec2(area.width(), 36.0),
+                    );
+                    if Control::new(("visibility", i), r)
+                        .enabled(!self.on("disabled"))
+                        .radio(ui, name, &mut at, i)
+                        .changed()
+                    {
+                        self.report("selected", at);
+                    }
+                }
+            }
+            "tabs" => {
+                let mut at = self.num("selected") as usize;
+                if control.tabs(ui, &["Files", "People", "Activity"], &mut at) {
+                    self.report("selected", at);
+                }
+            }
+            "text-field" => {
+                let mut value = self.get("value");
+                if control
+                    .text_field(ui, &label, &mut value, self.on("mask"))
+                    .changed()
+                {
+                    self.report("value", value);
+                }
+            }
+            "slider" => {
+                let mut value = self.num("value");
+                if control
+                    .slider(ui, &label, &mut value, 0.0..=100.0, 1.0)
+                    .changed()
+                {
+                    self.report("value", value.round());
+                }
+            }
+            "badge" => control.badge(ui, &label),
+            "bar" => control.progress_bar(ui, self.num("value") / 100.0),
+            "spinner" => Control::new("spinner", panel).spinner(ui),
+
             "button" => {
                 let kind = match self.get("kind").as_str() {
                     "Alt" => Kind::Alt,
@@ -192,7 +272,21 @@ impl Demo {
             }
             "switch" => {
                 let mut on = self.on("on");
-                if switch(ui, mid + vec2(22.0, 0.0), &mut on, "Notifications") {
+                if switch_in(
+                    ui,
+                    "notify",
+                    area,
+                    &mut on,
+                    "Notifications",
+                    SwitchStyle {
+                        radius: self.num("radius") as u8,
+                        knob_radius: self.num("knob") as u8,
+                        padding: self.num("pad"),
+                        ..Default::default()
+                    },
+                )
+                .changed()
+                {
                     self.report("on", on);
                 }
             }
@@ -209,7 +303,13 @@ impl Demo {
                 let list: Vec<_> = all.split(',').map(str::trim).collect();
                 let mut at = (self.num("selected") as usize).min(list.len() - 1);
                 let r = area.translate(vec2(0.0, -132.0));
-                if dropdown(ui, "demo", r, "Language", &list, &mut at) {
+                if (DropdownStyle {
+                    max_rows: self.num("limit") as usize,
+                    row_height: self.num("rowHeight"),
+                    ..Default::default()
+                })
+                .show(ui, "demo", r, "Language", &list, &mut at)
+                {
                     self.report("selected", at);
                 }
             }
@@ -247,11 +347,17 @@ impl Demo {
             "pin-cells" => {
                 let old = self.get("digits");
                 let mut pin = old.clone();
-                type_digits(ui, &mut pin);
+                type_digits(ui, &mut pin, self.num("count") as usize);
                 if pin != old {
                     self.report("digits", &pin);
                 }
-                pin_cells(&p, 223.0, &pin, self.on("active"));
+                PinStyle {
+                    count: self.num("count") as usize,
+                    mask: self.on("mask").then_some('•'),
+                    gap: self.num("gap"),
+                    ..Default::default()
+                }
+                .paint(&p, area, &pin, self.on("active"));
             }
             "qr-code" => {
                 let link = self.get("link");
@@ -259,7 +365,7 @@ impl Demo {
                     self.qr = Qr::new(&link);
                 }
                 match &self.qr {
-                    Some(qr) => qr.paint(&p, square()),
+                    Some(qr) => qr.paint(&p, panel),
                     None => {
                         text("This text does not fit in a QR code").at(
                             &p,
@@ -283,11 +389,11 @@ impl Demo {
                 } else {
                     self.part = self.num("value") / 100.0;
                 }
-                progress(ui, self.part.min(1.0));
+                progress_in(ui, "demo", panel, self.part);
             }
-            "waiting" => waiting(ui, &label),
-            "done" => done(ui, &label),
-            "failed" => failed(ui, &label, &self.get("message")),
+            "waiting" => waiting_in(ui, panel, &label),
+            "done" => done_in(ui, panel, &label),
+            "failed" => failed_in(ui, panel, &label, &self.get("message")),
             _ => {}
         }
     }
@@ -340,7 +446,7 @@ impl Demo {
             "pairing" => {
                 title("Pairing code");
                 sub("Type six digits or use the keypad.");
-                type_digits(ui, &mut self.pin);
+                type_digits(ui, &mut self.pin, 6);
                 pin_cells(p, 127., &self.pin, true);
                 for (j, s) in [
                     "1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Delete",
@@ -433,13 +539,15 @@ impl Demo {
     }
 }
 
-fn type_digits(ui: &egui::Ui, pin: &mut String) {
+fn type_digits(ui: &egui::Ui, pin: &mut String, count: usize) {
     ui.input(|i| {
         for e in &i.events {
             match e {
-                egui::Event::Text(s) => {
-                    pin.extend(s.chars().filter(char::is_ascii_digit).take(6 - pin.len()))
-                }
+                egui::Event::Text(s) => pin.extend(
+                    s.chars()
+                        .filter(char::is_ascii_digit)
+                        .take(count.saturating_sub(pin.len())),
+                ),
                 egui::Event::Key {
                     key: egui::Key::Backspace,
                     pressed: true,

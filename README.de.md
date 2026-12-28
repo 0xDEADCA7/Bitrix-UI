@@ -23,13 +23,19 @@
 
 Bitrix UI ist der Komponentensatz hinter [Bitrix Shift](https://github.com/0xDEADCA7/Bitrix-Shift). Er enthält Buttons, Schalter, Menüs, PIN-Felder, QR-Codes und Übertragungszustände, gezeichnet mit egui und gesetzt in Geist. Das Aussehen steuert ein einziges Theme.
 
+## Erweiterte Komponenten
+
+Die [lokale Vorschau](playground/README.md) zeigt acht neue Komponenten. Dazu gehören Kontrollkästchen, Optionsfelder, Tabs, Textfelder, Schieberegler, Statusmarken, Fortschrittsbalken und Ladeindikatoren. [Beispiele](GUIDE.md#7-forms-and-feedback)
+
+Geist, Manrope, Onest und JetBrains Mono stehen zusammen mit den Symbolen von Bitrix, Tabler und Phosphor Fill zur Verfügung. [Lizenzen](assets/README.md) Die neuen Funktionen sind in dieser lokalen Version enthalten. Das veröffentlichte Tag v0.1.0 enthält sie noch nicht.
+
 ## Schnellstart
 
-Benötigt werden egui 0.38 und eine Rust-2024-Toolchain. Fügen Sie die Bibliothek von GitHub hinzu.
+Benötigt werden egui 0.38 und eine Rust-2024-Toolchain. Fügen Sie die Bibliothek aus dem benachbarten Verzeichnis hinzu.
 
 ```sh
 cargo add eframe@0.38
-cargo add --git https://github.com/0xDEADCA7/Bitrix-UI --tag v0.1.0
+cargo add --path ../Bitrix-UI
 ```
 
 Ersetzen Sie `src/main.rs` und starten Sie `cargo run`.
@@ -77,7 +83,7 @@ fn main() -> eframe::Result {
 | [Übertragungszustände](https://0xdeadca7.github.io/Bitrix-UI/#progress) | `waiting`, `progress`, `done`, `failed` |
 | [Text mit variabler Strichstärke](https://0xdeadca7.github.io/Bitrix-UI/#text) | `text` |
 
-Widgets erhalten ein Rechteck oder einen Ankerpunkt in egui-Punkten. Das Layout bleibt bei Ihrer App. PIN-Felder und Übertragungszustände nutzen einen festen Rahmen von 440 Punkten Breite. [Widgets in flexiblen Panels →](GUIDE.md#3-place-a-button-in-a-flexible-panel)
+Widgets erhalten ein Rechteck oder einen Ankerpunkt in egui-Punkten. Das Layout bleibt bei Ihrer App. Mit `PinStyle::paint` und den Funktionen mit der Endung `_in` wählen Sie die Größe frei. [Widgets in flexiblen Panels →](GUIDE.md#3-place-a-button-in-a-flexible-panel)
 
 ## Playground
 

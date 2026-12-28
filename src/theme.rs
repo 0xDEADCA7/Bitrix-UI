@@ -90,6 +90,141 @@ pub fn transition(
     ease: impl FnOnce(f32) -> f32,
 ) -> f32 {
     let target = if active { 1.0 } else { 0.0 };
-    let t = ctx.animate_value_with_time(id, target, seconds.max(0.0));
+    let t = Easing::Linear.animate(ctx, id, target, seconds);
     ease(t)
+}
+
+/// Curves preserve endpoints and keep opacity and geometry in bounds.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Easing {
+    #[default]
+    Linear,
+    Smooth,
+    EaseOut,
+    EaseIn,
+}
+
+impl Easing {
+    pub fn sample(self, t: f32) -> f32 {
+        let t = fraction(t);
+        match self {
+            Self::Linear => t,
+            Self::Smooth => t * t * (3.0 - 2.0 * t),
+            Self::EaseOut => 1.0 - (1.0 - t).powi(3),
+            Self::EaseIn => t * t * t,
+        }
+    }
+
+    /// Interpolate between arbitrary values. Reversals start at the visible value.
+    pub fn animate(self, ctx: &Context, id: Id, target: f32, seconds: f32) -> f32 {
+        #[derive(Clone, Copy)]
+        struct Tween {
+            from: f32,
+            to: f32,
+            start: f64,
+            end: f64,
+        }
+        let now = ctx.input(|i| i.time);
+        let target = if target.is_finite() { target } else { 0.0 };
+        let settled = Tween {
+            from: target,
+            to: target,
+            start: now,
+            end: now,
+        };
+        let (value, active) = ctx.data_mut(|d| {
+            let state = d.get_temp_mut_or_insert_with(id, || settled);
+            if !seconds.is_finite() || seconds <= 0.0 {
+                *state = settled;
+                return (target, false);
+            }
+            let value = if now >= state.end || state.end <= state.start {
+                state.to
+            } else {
+                let t = ((now - state.start) / (state.end - state.start)) as f32;
+                egui::lerp(state.from..=state.to, self.sample(t))
+            };
+            if target != state.to {
+                // A stream of progress samples must not restart the slow beginning of
+                // an ease-in on every frame. Preserve the deadline while moving forward.
+                let continuing = now < state.end && (state.to - value) * (target - value) > 0.0;
+                let end = if continuing {
+                    state.end.min(now + seconds as f64)
+                } else {
+                    now + seconds as f64
+                };
+                *state = Tween {
+                    from: value,
+                    to: target,
+                    start: now,
+                    end,
+                };
+            }
+            (value, value != target)
+        });
+        if active {
+            ctx.request_repaint();
+        }
+        value
+    }
+
+    pub(crate) fn toggle(self, ctx: &Context, id: Id, active: bool, seconds: f32) -> f32 {
+        self.animate(ctx, id, if active { 1.0 } else { 0.0 }, seconds)
+    }
+}
+
+pub(crate) fn fraction(x: f32) -> f32 {
+    if x.is_nan() { 0.0 } else { x.clamp(0.0, 1.0) }
+}
+
+/// Companion settings kept separate so existing Theme and Motion literals still compile.
+#[derive(Clone, Copy, Debug)]
+pub struct Effects {
+    pub hover: Easing,
+    pub toggle: Easing,
+    pub progress: Easing,
+    pub focus_width: f32,
+    pub focus_color: Option<Color32>,
+    pub hover_mix: f32,
+    pub press_mix: f32,
+    pub pulse_depth: f32,
+}
+impl Default for Effects {
+    fn default() -> Self {
+        Self {
+            hover: Easing::Linear,
+            toggle: Easing::Linear,
+            progress: Easing::Linear,
+            focus_width: 1.5,
+            focus_color: None,
+            hover_mix: 0.07,
+            press_mix: 0.14,
+            pulse_depth: 1.0,
+        }
+    }
+}
+impl Effects {
+    pub fn current(ctx: &Context) -> Self {
+        ctx.data(|d| d.get_temp(Id::unique("bitrix.effects")))
+            .unwrap_or_default()
+    }
+    pub fn install(self, ctx: &Context) {
+        ctx.data_mut(|d| d.insert_temp(Id::unique("bitrix.effects"), self));
+        ctx.request_repaint();
+    }
+}
+
+impl Motion {
+    /// Larger factors make all animations faster. Nonpositive speeds stop them.
+    pub fn speed(self, factor: f32) -> Self {
+        if !factor.is_finite() || factor <= 0.0 {
+            return Self::OFF;
+        }
+        Self {
+            hover: self.hover / factor,
+            toggle: self.toggle / factor,
+            progress: self.progress / factor,
+            pulse: self.pulse * factor as f64,
+        }
+    }
 }

@@ -23,13 +23,23 @@
 
 Bitrix UI — набор компонентов, на котором построен [Bitrix Shift](https://github.com/0xDEADCA7/Bitrix-Shift). В нём есть кнопки, переключатели, меню, ячейки PIN-кода, QR-коды и состояния передачи. Всё рисуется средствами egui, шрифт — Geist, а внешний вид меняется одной темой.
 
+## Новые возможности
+
+В [локальной галерее](playground/README.md) есть восемь новых компонентов. Это флажок, радиокнопки, вкладки, текстовое поле, ползунок, метка статуса, линейный индикатор прогресса и индикатор ожидания. Каждый интерактивный элемент получает ключ, который можно сохранить при смене языка.
+
+Вызовите `fonts(ctx)` при запуске. Для поля `Theme::family` выберите `Typeface::Onest.family()`, `Typeface::Manrope.family()`, `Typeface::Mono.family()` (JetBrains Mono) или оставьте Geist. Иконки меняются через `IconSet::Tabler.install(ctx)`, `IconSet::Phosphor.install(ctx)` или `IconSet::Bitrix.install(ctx)`. [Источники и лицензии](assets/README.md)
+
+В `Effects` задаются кривые переходов, толщина рамки фокуса и интенсивность пульсации. `Motion::default().speed(1.5)` ускоряет анимации в полтора раза. `Motion::OFF` отключает их. Локальные настройки доступны в `ControlStyle`, `DropdownStyle`, `SwitchStyle`, `PinStyle` и `TextLayout`. [Примеры на Rust](GUIDE.md#7-forms-and-feedback)
+
+Новые функции доступны в этой копии. Для подключения укажите локальный путь к библиотеке. В опубликованном теге v0.1.0 этих изменений ещё нет.
+
 ## Быстрый старт
 
-Нужны egui 0.38 и Rust с поддержкой редакции 2024. Добавьте библиотеку с GitHub.
+Нужны egui 0.38 и Rust с поддержкой редакции 2024. Укажите путь к локальной копии библиотеки.
 
 ```sh
 cargo add eframe@0.38
-cargo add --git https://github.com/0xDEADCA7/Bitrix-UI --tag v0.1.0
+cargo add --path ../Bitrix-UI
 ```
 
 Замените `src/main.rs` и выполните `cargo run`.
@@ -77,7 +87,7 @@ fn main() -> eframe::Result {
 | [Состояния передачи](https://0xdeadca7.github.io/Bitrix-UI/#progress) | `waiting`, `progress`, `done`, `failed` |
 | [Текст переменной насыщенности](https://0xdeadca7.github.io/Bitrix-UI/#text) | `text` |
 
-Компоненты принимают прямоугольник или точку привязки в единицах egui, поэтому раскладкой управляет ваше приложение. Ячейки PIN-кода и состояния передачи рассчитаны на кадр шириной 440 точек. [Размещение в гибких панелях →](GUIDE.md#3-place-a-button-in-a-flexible-panel)
+Компоненты принимают прямоугольник или точку привязки в единицах egui, поэтому раскладкой управляет ваше приложение. Для произвольных размеров используйте `PinStyle::paint`, `progress_in`, `waiting_in`, `done_in` и `failed_in`. [Размещение в гибких панелях →](GUIDE.md#3-place-a-button-in-a-flexible-panel)
 
 ## Демо
 
