@@ -68,20 +68,20 @@ fn main() -> eframe::Result {
 
 | Компонент | API |
 | --- | --- |
-| [Кнопки](https://0xdeadca7.github.io/Bitrix-UI/#buttons) | `button`, `styled_button` |
-| [Кнопки-иконки, 17 векторных иконок](https://0xdeadca7.github.io/Bitrix-UI/#icons) | `icon_button`, `icon` |
-| [Переключатель, выбор из двух](https://0xdeadca7.github.io/Bitrix-UI/#controls) | `switch`, `choice` |
-| [Выпадающий список с управлением с клавиатуры](https://0xdeadca7.github.io/Bitrix-UI/#controls) | `dropdown` |
+| [Кнопки](https://0xdeadca7.github.io/Bitrix-UI/#button) | `button`, `styled_button` |
+| [Кнопки-иконки, 17 векторных иконок](https://0xdeadca7.github.io/Bitrix-UI/#icon-button) | `icon_button`, `icon` |
+| [Переключатель, выбор из двух](https://0xdeadca7.github.io/Bitrix-UI/#switch) | `switch`, `choice` |
+| [Выпадающий список с управлением с клавиатуры](https://0xdeadca7.github.io/Bitrix-UI/#dropdown) | `dropdown` |
 | [Шесть ячеек PIN-кода](https://0xdeadca7.github.io/Bitrix-UI/#pin-cells) | `pin_cells` |
 | [QR-код со скруглёнными модулями](https://0xdeadca7.github.io/Bitrix-UI/#qr-code) | `Qr` |
-| [Состояния передачи](https://0xdeadca7.github.io/Bitrix-UI/#transfer) | `waiting`, `progress`, `done`, `failed` |
-| Текст переменной насыщенности | `text` |
+| [Состояния передачи](https://0xdeadca7.github.io/Bitrix-UI/#progress) | `waiting`, `progress`, `done`, `failed` |
+| [Текст переменной насыщенности](https://0xdeadca7.github.io/Bitrix-UI/#text) | `text` |
 
 Компоненты принимают прямоугольник или точку привязки в единицах egui, поэтому раскладкой управляет ваше приложение. Ячейки PIN-кода и состояния передачи рассчитаны на кадр шириной 440 точек. [Размещение в гибких панелях →](GUIDE.md#3-place-a-button-in-a-flexible-panel)
 
 ## Демо
 
-[Демо-страница](https://0xdeadca7.github.io/Bitrix-UI/) запускает тот же код на Rust прямо в браузере через WebAssembly. Меняйте акцент, шрифт, скругление и анимацию, а затем копируйте готовую настройку на Rust.
+[Демо-страница](https://0xdeadca7.github.io/Bitrix-UI/) запускает тот же код на Rust прямо в браузере через WebAssembly. У каждого компонента своя страница: меняйте свойства и копируйте готовый вызов на Rust.
 
 <a href="https://0xdeadca7.github.io/Bitrix-UI/"><img width="100%" alt="Демо: список компонентов, живой просмотр и настройки темы" src="docs/playground.png"></a>
 

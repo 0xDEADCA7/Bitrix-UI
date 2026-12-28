@@ -1,12 +1,18 @@
+use std::collections::HashMap;
+
 use bitrix_ui::*;
-use eframe::egui::{self, Align2, Color32, pos2};
+use eframe::egui::{self, Align2, Color32, Rect, pos2, vec2};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 pub struct Gallery(eframe::WebRunner);
 
+/// `report` receives a property name and its new value when a component changes it.
 #[wasm_bindgen]
-pub async fn start(canvas: web_sys::HtmlCanvasElement) -> Result<Gallery, JsValue> {
+pub async fn start(
+    canvas: web_sys::HtmlCanvasElement,
+    report: js_sys::Function,
+) -> Result<Gallery, JsValue> {
     let runner = eframe::WebRunner::new();
     runner
         .start(
@@ -14,7 +20,7 @@ pub async fn start(canvas: web_sys::HtmlCanvasElement) -> Result<Gallery, JsValu
             Default::default(),
             Box::new(|cc| {
                 fonts(&cc.egui_ctx);
-                Ok(Box::new(Demo::new(cc.egui_ctx.clone())))
+                Ok(Box::new(Demo::new(cc.egui_ctx.clone(), report)))
             }),
         )
         .await?;
@@ -23,27 +29,32 @@ pub async fn start(canvas: web_sys::HtmlCanvasElement) -> Result<Gallery, JsValu
 
 #[wasm_bindgen]
 impl Gallery {
-    #[allow(clippy::too_many_arguments)]
-    pub fn configure(
-        &self,
-        page: u8,
-        accent: u32,
-        radius: u8,
-        size: u8,
-        motion: bool,
-        mono: bool,
-        reset: bool,
-    ) {
+    /// Open a component or an example and reset its state.
+    pub fn show(&self, page: &str) {
         if let Some(mut app) = self.0.app_mut::<Demo>() {
-            if reset {
-                *app = Demo::new(app.ctx.clone());
-            }
-            let mut t = Theme::default();
-            let color = Color32::from_rgb((accent >> 16) as u8, (accent >> 8) as u8, accent as u8);
-            t.text = color;
+            *app = Demo {
+                page: page.into(),
+                ..Demo::new(app.ctx.clone(), app.report.clone())
+            };
+            app.ctx.request_repaint();
+        }
+    }
+
+    pub fn set(&self, name: &str, value: &str) {
+        if let Some(mut app) = self.0.app_mut::<Demo>() {
+            app.props.insert(name.into(), value.into());
+            app.ctx.request_repaint();
+        }
+    }
+
+    pub fn theme(&self, accent: u32, motion: bool, mono: bool) {
+        if let Some(app) = self.0.app_mut::<Demo>() {
+            let [_, r, g, b] = accent.to_be_bytes();
+            let mut t = Theme {
+                text: Color32::from_rgb(r, g, b),
+                ..Default::default()
+            };
             t.secondary.ink = Some(TEXT);
-            t.primary.radius = Some(radius);
-            t.primary.size = Some(size as f32);
             if mono {
                 t.family = egui::FontFamily::Monospace;
             }
@@ -51,68 +62,245 @@ impl Gallery {
                 t.motion = Motion::OFF;
             }
             t.install(&app.ctx);
-            app.page = page;
         }
     }
 }
 
 struct Demo {
     ctx: egui::Context,
-    page: u8,
+    report: js_sys::Function,
+    page: String,
+    props: HashMap<String, String>,
+    qr: Option<Qr>,
+    // State of the example screens.
     enabled: bool,
     notify: bool,
     mode: bool,
     lang: usize,
     message: String,
     pin: String,
-    qr: Qr,
     stage: usize,
     part: f32,
     playing: bool,
 }
+
 impl Demo {
-    fn new(ctx: egui::Context) -> Self {
+    fn new(ctx: egui::Context, report: js_sys::Function) -> Self {
         Self {
             ctx,
-            page: 0,
+            report,
+            page: String::new(),
+            props: HashMap::new(),
+            qr: None,
             enabled: true,
             notify: false,
             mode: false,
             lang: 0,
             message: String::new(),
             pin: "427".into(),
-            qr: Qr::new("https://github.com/0xDEADCA7/Bitrix-UI").unwrap(),
             stage: 0,
             part: 0.64,
             playing: false,
         }
     }
-}
-fn label(ui: &egui::Ui, x: f32, y: f32, s: &str, size: f32, weight: f32, c: Color32) {
-    text(s)
-        .size(size)
-        .weight(weight)
-        .color(c)
-        .at(ui.painter(), pos2(x, y), Align2::LEFT_CENTER);
-}
-impl eframe::App for Demo {
-    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
-        Some(self)
+
+    fn get(&self, name: &str) -> String {
+        self.props.get(name).cloned().unwrap_or_default()
     }
-    fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
-        let zoom = ui.max_rect().width() * ui.ctx().zoom_factor() / W;
-        if (zoom - ui.ctx().zoom_factor()).abs() > 0.012 {
-            ui.ctx().set_zoom_factor(zoom);
+
+    fn num(&self, name: &str) -> f32 {
+        self.get(name).parse().unwrap_or(0.0)
+    }
+
+    fn on(&self, name: &str) -> bool {
+        self.get(name) == "true"
+    }
+
+    fn report(&mut self, name: &str, value: impl ToString) {
+        let value = value.to_string();
+        let _ = self
+            .report
+            .call2(&JsValue::NULL, &name.into(), &value.as_str().into());
+        self.props.insert(name.into(), value);
+    }
+
+    fn color(&self, ui: &egui::Ui) -> Color32 {
+        let t = Theme::current(ui.ctx());
+        match self.get("color").as_str() {
+            "Muted" => t.muted,
+            "Error" => t.error,
+            _ => t.text,
         }
+    }
+
+    fn icon(&self) -> Icon {
+        match self.get("icon").as_str() {
+            "P2p" => Icon::P2p,
+            "Lan" => Icon::Lan,
+            "Torrent" => Icon::Torrent,
+            "Tor" => Icon::Tor,
+            "Ngrok" => Icon::Ngrok,
+            "Plus" => Icon::Plus,
+            "Close" => Icon::Close,
+            "Minimize" => Icon::Minimize,
+            "Settings" => Icon::Settings,
+            "Copy" => Icon::Copy,
+            "Check" => Icon::Check,
+            "Back" => Icon::Back,
+            "Image" => Icon::Image,
+            "Paste" => Icon::Paste,
+            "People" => Icon::People,
+            "Lock" => Icon::Lock,
+            _ => Icon::Folder,
+        }
+    }
+
+    /// One widget in the middle of a 440 x 504 canvas, drawn from the page's properties.
+    fn component(&mut self, ui: &mut egui::Ui) {
+        let p = ui.painter().clone();
+        let mid = pos2(220.0, 252.0);
+        let label = self.get("label");
+        let area = Rect::from_center_size(mid, vec2(self.num("width"), self.num("height")));
+        match self.page.as_str() {
+            "button" => {
+                let kind = match self.get("kind").as_str() {
+                    "Alt" => Kind::Alt,
+                    "Off" => Kind::Off,
+                    _ => Kind::Main,
+                };
+                let style = ButtonStyle {
+                    radius: Some(self.num("radius") as u8),
+                    size: Some(self.num("size")),
+                    weight: Some(self.num("weight")),
+                    ..Default::default()
+                };
+                if styled_button(ui, area, &label, kind, &style) {
+                    self.report("event", "Clicked");
+                }
+            }
+            "icon-button" => {
+                let t = Theme::current(ui.ctx());
+                let fill = match self.get("fill").as_str() {
+                    "Background" => t.background,
+                    _ => t.surface,
+                };
+                let side = self.num("size");
+                let r = Rect::from_center_size(mid, vec2(side, side));
+                if icon_button(ui, r, self.icon(), &label, fill, t.text) {
+                    self.report("event", "Clicked");
+                }
+            }
+            "switch" => {
+                let mut on = self.on("on");
+                if switch(ui, mid + vec2(22.0, 0.0), &mut on, "Notifications") {
+                    self.report("on", on);
+                }
+            }
+            "choice" => {
+                let (a, b, w) = (self.get("left"), self.get("right"), self.num("option"));
+                let mut right = self.on("on");
+                let at = mid + vec2(w + 3.0, 0.0);
+                if choice(ui, at, &mut right, "Access", [&a, &b], [w, w]) {
+                    self.report("on", right);
+                }
+            }
+            "dropdown" => {
+                let all = self.get("options");
+                let list: Vec<_> = all.split(',').map(str::trim).collect();
+                let mut at = (self.num("selected") as usize).min(list.len() - 1);
+                let r = area.translate(vec2(0.0, -132.0));
+                if dropdown(ui, "demo", r, "Language", &list, &mut at) {
+                    self.report("selected", at);
+                }
+            }
+            "text" => {
+                text(&label)
+                    .size(self.num("size"))
+                    .weight(self.num("weight"))
+                    .color(self.color(ui))
+                    .width(self.num("width"))
+                    .rows(self.num("rows") as usize)
+                    .at(&p, mid, Align2::CENTER_CENTER);
+            }
+            "icon" => icon(&p, self.icon(), mid, self.num("size"), self.color(ui)),
+            "surface" => row(ui, area),
+            "mark" => {
+                let side = self.num("size");
+                mark(&p, Rect::from_center_size(mid, vec2(side, side)));
+            }
+            "scrollbar" => {
+                let place = egui::UiBuilder::new().max_rect(area);
+                let mut child = ui.new_child(place);
+                scroll_style(&mut child);
+                egui::ScrollArea::vertical().show(&mut child, |ui| {
+                    for i in 1..=self.num("rows") as usize {
+                        let size = vec2(ui.available_width(), 52.0);
+                        let (r, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+                        text(&format!("Item {i}")).at(
+                            ui.painter(),
+                            r.left_center(),
+                            Align2::LEFT_CENTER,
+                        );
+                    }
+                });
+            }
+            "pin-cells" => {
+                let old = self.get("digits");
+                let mut pin = old.clone();
+                type_digits(ui, &mut pin);
+                if pin != old {
+                    self.report("digits", &pin);
+                }
+                pin_cells(&p, 223.0, &pin, self.on("active"));
+            }
+            "qr-code" => {
+                let link = self.get("link");
+                if !self.qr.as_ref().is_some_and(|q| q.is_for(&link)) {
+                    self.qr = Qr::new(&link);
+                }
+                match &self.qr {
+                    Some(qr) => qr.paint(&p, square()),
+                    None => {
+                        text("This text does not fit in a QR code").at(
+                            &p,
+                            mid,
+                            Align2::CENTER_CENTER,
+                        );
+                    }
+                }
+            }
+            "progress" => {
+                if self.on("play") {
+                    self.part += ui.input(|i| i.stable_dt).min(0.1) * 0.14;
+                    if self.part > 1.08 {
+                        self.part = 0.0;
+                    }
+                    let now = (self.part.min(1.0) * 100.0).floor();
+                    if now != self.num("value") {
+                        self.report("value", now);
+                    }
+                    ui.ctx().request_repaint();
+                } else {
+                    self.part = self.num("value") / 100.0;
+                }
+                progress(ui, self.part.min(1.0));
+            }
+            "waiting" => waiting(ui, &label),
+            "done" => done(ui, &label),
+            "failed" => failed(ui, &label, &self.get("message")),
+            _ => {}
+        }
+    }
+
+    fn example(&mut self, ui: &mut egui::Ui) {
         let p = ui.painter();
-        p.rect_filled(ui.max_rect(), 0, BG);
         let theme = Theme::current(ui.ctx());
         let ink = theme.text;
         let title = |s: &str| label(ui, 24., 40., s, 25., 600., TEXT);
         let sub = |s: &str| label(ui, 24., 76., s, 15., 400., MUTED);
         let btn = |y, s: &str, kind| button(ui, rect(X, y, FULL, 54.), s, kind);
-        match self.page {
-            0 => {
+        match self.page.as_str() {
+            "settings" => {
                 title("Transfer settings");
                 sub("Choose how you receive files.");
                 icon(p, Icon::Settings, pos2(396., 41.), 26., ink);
@@ -149,107 +337,10 @@ impl eframe::App for Demo {
                     self.message = "Saved for this session".into()
                 }
             }
-            1 => {
-                title("Buttons");
-                sub("Click a button to test its action.");
-                for (j, s, k) in [
-                    (0, "Continue", Kind::Main),
-                    (1, "Cancel", Kind::Alt),
-                    (2, "Disabled", Kind::Off),
-                ] {
-                    if btn(127. + j as f32 * 68., s, k) {
-                        self.message = format!("{s} clicked");
-                    }
-                }
-                label(ui, 24., 378., "Icon buttons", 16., 500., TEXT);
-                for (j, (ic, s)) in [
-                    (Icon::Plus, "Add"),
-                    (Icon::Folder, "Folder"),
-                    (Icon::Copy, "Copy"),
-                    (Icon::Lock, "Lock"),
-                    (Icon::Check, "Confirm"),
-                    (Icon::Close, "Close"),
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    if icon_button(
-                        ui,
-                        rect(24. + j as f32 * 68., 412., 52., 52.),
-                        ic,
-                        s,
-                        SURFACE,
-                        ink,
-                    ) {
-                        self.message = format!("{s} clicked");
-                    }
-                }
-            }
-            2 => {
-                title("Vector icons");
-                sub("Select an icon to inspect its name.");
-                for (i, (ic, s)) in [
-                    (Icon::P2p, "P2p"),
-                    (Icon::Lan, "Lan"),
-                    (Icon::Torrent, "Torrent"),
-                    (Icon::Tor, "Tor"),
-                    (Icon::Ngrok, "Ngrok"),
-                    (Icon::Plus, "Plus"),
-                    (Icon::Close, "Close"),
-                    (Icon::Minimize, "Minimize"),
-                    (Icon::Settings, "Settings"),
-                    (Icon::Copy, "Copy"),
-                    (Icon::Check, "Check"),
-                    (Icon::Back, "Back"),
-                    (Icon::Image, "Image"),
-                    (Icon::Paste, "Paste"),
-                    (Icon::Folder, "Folder"),
-                    (Icon::People, "People"),
-                    (Icon::Lock, "Lock"),
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    let r = rect(
-                        24. + (i % 4) as f32 * 100.,
-                        111. + (i / 4) as f32 * 79.,
-                        91.,
-                        68.,
-                    );
-                    if icon_button(
-                        ui,
-                        r,
-                        ic,
-                        s,
-                        if self.message == s { RAISED } else { SURFACE },
-                        ink,
-                    ) {
-                        self.message = s.into()
-                    }
-                }
-            }
-            3 => {
+            "pairing" => {
                 title("Pairing code");
                 sub("Type six digits or use the keypad.");
-                ui.input(|i| {
-                    for e in &i.events {
-                        match e {
-                            egui::Event::Text(s) => self.pin.extend(
-                                s.chars()
-                                    .filter(char::is_ascii_digit)
-                                    .take(6 - self.pin.len()),
-                            ),
-                            egui::Event::Key {
-                                key: egui::Key::Backspace,
-                                pressed: true,
-                                ..
-                            } => {
-                                self.pin.pop();
-                            }
-                            _ => {}
-                        }
-                    }
-                });
+                type_digits(ui, &mut self.pin);
                 pin_cells(p, 127., &self.pin, true);
                 for (j, s) in [
                     "1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Delete",
@@ -280,16 +371,6 @@ impl eframe::App for Demo {
                 }
                 if self.pin.len() == 6 {
                     label(ui, 24., 513., "Code complete", 16., 500., ink)
-                }
-            }
-            4 => {
-                title("QR code");
-                sub("Scan to open the Bitrix UI repository.");
-                self.qr.paint(p, rect(48., 110., 344., 344.));
-                if btn(478., "Open repository", Kind::Main) {
-                    ui.ctx().open_url(egui::OpenUrl::new_tab(
-                        "https://github.com/0xDEADCA7/Bitrix-UI",
-                    ))
                 }
             }
             _ => {
@@ -346,8 +427,54 @@ impl eframe::App for Demo {
                 }
             }
         }
-        if self.page < 3 {
+        if self.page == "settings" {
             label(ui, 24., 530., &self.message, 15., 500., ink);
+        }
+    }
+}
+
+fn type_digits(ui: &egui::Ui, pin: &mut String) {
+    ui.input(|i| {
+        for e in &i.events {
+            match e {
+                egui::Event::Text(s) => {
+                    pin.extend(s.chars().filter(char::is_ascii_digit).take(6 - pin.len()))
+                }
+                egui::Event::Key {
+                    key: egui::Key::Backspace,
+                    pressed: true,
+                    ..
+                } => {
+                    pin.pop();
+                }
+                _ => {}
+            }
+        }
+    });
+}
+
+fn label(ui: &egui::Ui, x: f32, y: f32, s: &str, size: f32, weight: f32, c: Color32) {
+    text(s)
+        .size(size)
+        .weight(weight)
+        .color(c)
+        .at(ui.painter(), pos2(x, y), Align2::LEFT_CENTER);
+}
+
+impl eframe::App for Demo {
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        Some(self)
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
+        let zoom = ui.max_rect().width() * ui.ctx().zoom_factor() / W;
+        if (zoom - ui.ctx().zoom_factor()).abs() > 0.012 {
+            ui.ctx().set_zoom_factor(zoom);
+        }
+        ui.painter().rect_filled(ui.max_rect(), 0, BG);
+        match self.page.as_str() {
+            "settings" | "pairing" | "transfer" => self.example(ui),
+            _ => self.component(ui),
         }
     }
 }

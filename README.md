@@ -68,20 +68,20 @@ fn main() -> eframe::Result {
 
 | Component | API |
 | --- | --- |
-| [Buttons](https://0xdeadca7.github.io/Bitrix-UI/#buttons) | `button`, `styled_button` |
-| [Icon buttons, 17 vector icons](https://0xdeadca7.github.io/Bitrix-UI/#icons) | `icon_button`, `icon` |
-| [Switch, two-option choice](https://0xdeadca7.github.io/Bitrix-UI/#controls) | `switch`, `choice` |
-| [Dropdown with keyboard selection](https://0xdeadca7.github.io/Bitrix-UI/#controls) | `dropdown` |
+| [Buttons](https://0xdeadca7.github.io/Bitrix-UI/#button) | `button`, `styled_button` |
+| [Icon buttons, 17 vector icons](https://0xdeadca7.github.io/Bitrix-UI/#icon-button) | `icon_button`, `icon` |
+| [Switch, two-option choice](https://0xdeadca7.github.io/Bitrix-UI/#switch) | `switch`, `choice` |
+| [Dropdown with keyboard selection](https://0xdeadca7.github.io/Bitrix-UI/#dropdown) | `dropdown` |
 | [Six-cell PIN display](https://0xdeadca7.github.io/Bitrix-UI/#pin-cells) | `pin_cells` |
 | [QR code with rounded modules](https://0xdeadca7.github.io/Bitrix-UI/#qr-code) | `Qr` |
-| [Transfer states](https://0xdeadca7.github.io/Bitrix-UI/#transfer) | `waiting`, `progress`, `done`, `failed` |
-| Variable-weight text | `text` |
+| [Transfer states](https://0xdeadca7.github.io/Bitrix-UI/#progress) | `waiting`, `progress`, `done`, `failed` |
+| [Variable-weight text](https://0xdeadca7.github.io/Bitrix-UI/#text) | `text` |
 
 Widgets take a rectangle or an anchor in egui points, so your app keeps control of the layout. PIN cells and transfer states use a fixed 440-point-wide frame. [Placing widgets in flexible panels →](GUIDE.md#3-place-a-button-in-a-flexible-panel)
 
 ## Playground
 
-The [playground](https://0xdeadca7.github.io/Bitrix-UI/) runs the same Rust code in the browser through WebAssembly. Change the accent, typeface, radius and motion, then copy the matching Rust setup.
+The [playground](https://0xdeadca7.github.io/Bitrix-UI/) runs the same Rust code in the browser through WebAssembly. Every component has its own page with live properties and the matching Rust call to copy.
 
 <a href="https://0xdeadca7.github.io/Bitrix-UI/"><img width="100%" alt="Playground with component list, live preview and theme controls" src="docs/playground.png"></a>
 
