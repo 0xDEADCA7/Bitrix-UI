@@ -1,4 +1,4 @@
-# bitrix-ui
+# Bitrix-UI
 
 Native egui 0.38 components from Bitrix. The crate provides the dark palette, Geist typography, vector icons, buttons, focus rings, switches, segmented controls, PIN cells, QR codes and transfer states. No web runtime is required.
 
