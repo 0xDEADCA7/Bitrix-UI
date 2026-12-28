@@ -248,3 +248,62 @@ pub(crate) fn duration(global: f32, local: Option<f32>) -> f32 {
         local.unwrap_or(global)
     }
 }
+
+/// Companion metrics for charts, feedback and input. Kept out of public Theme literals.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Metrics {
+    pub chart: f32,
+    pub dial: f32,
+    pub stroke: f32,
+    pub track: f32,
+    pub thumb: f32,
+    pub bar: f32,
+    pub bar_gap: f32,
+    pub cell: f32,
+    pub cell_gap: f32,
+    pub cell_radius: u8,
+    pub counter_size: f32,
+    pub weight: f32,
+    pub peak_hold: f32,
+    pub shimmer: f32,
+    pub shimmer_width: f32,
+    pub card_height: f32,
+}
+
+impl Default for Metrics {
+    fn default() -> Self {
+        Self {
+            chart: 76.,
+            dial: 88.,
+            stroke: 2.,
+            track: 6.,
+            thumb: 10.,
+            bar: 3.,
+            bar_gap: 3.,
+            cell: 12.,
+            cell_gap: 3.,
+            cell_radius: 3,
+            counter_size: 32.,
+            weight: 600.,
+            peak_hold: 0.65,
+            shimmer: 1.6,
+            shimmer_width: 0.32,
+            card_height: 56.,
+        }
+    }
+}
+impl Metrics {
+    pub fn install(self, ctx: &Context) {
+        ctx.data_mut(|d| d.insert_temp(Id::unique("bitrix.metrics"), self));
+        ctx.request_repaint();
+    }
+    pub fn current(ctx: &Context) -> Self {
+        ctx.data(|d| d.get_temp(Id::unique("bitrix.metrics")))
+            .unwrap_or_default()
+    }
+}
+/// Width of a tabular digit relative to the counter font size.
+pub(crate) const DIGIT_ADVANCE: f32 = 0.68;
+/// Relative line lengths of the loading portrait.
+pub(crate) const TITLE_FILL: f32 = 0.56;
+pub(crate) const DETAIL_FILL: f32 = 0.82;

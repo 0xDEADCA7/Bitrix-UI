@@ -1,0 +1,235 @@
+use super::{WidgetStyle, visual::track};
+use crate::{Icon, Theme, fraction, icon, text, theme::duration};
+use egui::{Align2, Id, Rect, Response, Sense, Stroke, Ui, Widget, vec2};
+use std::{fmt::Debug, hash::Hash, time::Duration};
+
+/// A portrait and two text placeholders share one continuous band of light.
+#[must_use]
+#[derive(Default)]
+pub struct LoadingCard {
+    style: WidgetStyle,
+}
+impl LoadingCard {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn style(mut self, style: WidgetStyle) -> Self {
+        self.style = style;
+        self
+    }
+}
+
+impl Widget for LoadingCard {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let s = self.style.resolve(ui);
+        let area = s.area(ui, s.m.card_height);
+        let r = ui.interact(area, ui.auto_id_with("loading-card"), Sense::hover());
+        if !ui.is_rect_visible(area) || !area.is_positive() {
+            return r;
+        }
+        let period = duration(s.m.shimmer, self.style.duration);
+        let speed = Theme::current(ui.ctx()).motion.pulse;
+        let depth = fraction(crate::Effects::current(ui.ctx()).pulse_depth);
+        let animate =
+            speed.is_finite() && speed != 0. && period.is_finite() && period > 0. && depth > 0.;
+        let band = area.width() * s.m.shimmer_width;
+        let center = if animate {
+            ui.ctx().request_repaint();
+            let phase = ui.input(|i| (i.time / f64::from(period)).rem_euclid(1.) as f32);
+            area.left() - band + (area.width() + band * 2.) * s.ease.sample(phase)
+        } else {
+            area.left()
+        };
+        let side = s.t.height.min(area.height()).min(area.width());
+        let portrait =
+            Rect::from_center_size(area.left_center() + vec2(side / 2., 0.), vec2(side, side));
+        let space = (area.width() - side - s.t.gap).max(0.);
+        let line = |ratio: f32, y: f32| {
+            let w = space * ratio;
+            Rect::from_center_size(
+                portrait.right_center() + vec2(s.t.gap + w / 2., y),
+                vec2(w, s.t.gap.min(side / 2.)),
+            )
+        };
+        let p = ui.painter();
+        for shape in [
+            portrait,
+            line(crate::theme::TITLE_FILL, -s.t.gap),
+            line(crate::theme::DETAIL_FILL, s.t.gap),
+        ] {
+            if !shape.is_positive() {
+                continue;
+            }
+            p.rect_filled(shape, s.t.radius, s.t.surface);
+            if animate && band > 0. {
+                // Clip only the moving band. Every strip retains the original rounded outline.
+                let start = (center - band).max(shape.left()).floor();
+                let end = (center + band).min(shape.right()).ceil();
+                let mut x = start;
+                while x < end {
+                    let width = s.m.stroke.max(1.);
+                    let clip = Rect::from_min_size(
+                        egui::pos2(x, shape.top()),
+                        vec2(width, shape.height()),
+                    );
+                    let strength = (1. - (x - center).abs() / band).max(0.) * depth;
+                    p.with_clip_rect(clip.intersect(p.clip_rect())).rect_filled(
+                        shape,
+                        s.t.radius,
+                        s.t.surface.lerp_to_gamma(s.t.border, strength),
+                    );
+                    x += width;
+                }
+            }
+        }
+        r
+    }
+}
+
+/// A read-only process indicator. The application supplies the current zero-based step.
+#[must_use]
+pub struct Stepper<'a> {
+    key: Id,
+    labels: &'a [&'a str],
+    current: usize,
+    style: WidgetStyle,
+}
+impl<'a> Stepper<'a> {
+    pub fn new(key: impl Hash + Debug, labels: &'a [&'a str], current: usize) -> Self {
+        Self {
+            key: Id::unique(key),
+            labels,
+            current,
+            style: WidgetStyle::default(),
+        }
+    }
+    pub fn style(mut self, style: WidgetStyle) -> Self {
+        self.style = style;
+        self
+    }
+}
+impl Widget for Stepper<'_> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let s = self.style.resolve(ui);
+        let area = s.area(ui, s.m.card_height);
+        let id = ui.make_persistent_id(("steps", self.key));
+        let r = ui.interact(area, id, Sense::hover());
+        if !ui.is_rect_visible(area) || self.labels.is_empty() || !area.is_positive() {
+            return r;
+        }
+        let count = self.labels.len();
+        let step = s.animate(ui, id, self.current.min(count) as f32);
+        let w = area.width() / count as f32;
+        let radius = s.t.font_size.min(w / 2.).min(area.height() / 4.);
+        let first = area.min + vec2(w / 2., radius);
+        let rail = Rect::from_min_size(
+            first - vec2(0., s.m.stroke / 2.),
+            vec2(area.width() - w, s.m.stroke),
+        );
+        if count > 1 {
+            track(ui, rail, 1., s.m.stroke, s.t.border);
+            track(ui, rail, step / (count - 1) as f32, s.m.stroke, s.t.accent);
+        }
+        let p = ui.painter().with_clip_rect(area.intersect(ui.clip_rect()));
+        for (i, label) in self.labels.iter().enumerate() {
+            let at = first + vec2(i as f32 * w, 0.);
+            let active = fraction(step + 1. - i as f32);
+            let fill = s.t.surface.lerp_to_gamma(s.t.accent, active);
+            let color = s.t.muted.lerp_to_gamma(s.t.background, active);
+            p.circle(at, radius, fill, Stroke::new(s.m.stroke, s.t.background));
+            if step >= i as f32 + 1. {
+                icon(&p, Icon::Check, at, radius, color);
+            } else {
+                text(&(i + 1).to_string())
+                    .color(color)
+                    .weight(s.m.weight)
+                    .size(radius)
+                    .at(&p, at, Align2::CENTER_CENTER);
+            }
+            text(label)
+                .color(s.t.muted.lerp_to_gamma(s.t.ink, active))
+                .size(s.t.font_size)
+                .width((w - s.t.gap).max(0.))
+                .at(&p, at + vec2(0., radius + s.t.gap / 2.), Align2::CENTER_TOP);
+        }
+        r
+    }
+}
+
+struct Notice {
+    message: String,
+    lifetime: Duration,
+    start: Option<f64>,
+}
+
+/// Application-owned notification queue. Each timer starts on first display.
+#[derive(Default)]
+pub struct ToastStack {
+    entries: Vec<Notice>,
+    style: WidgetStyle,
+}
+impl ToastStack {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn style(mut self, style: WidgetStyle) -> Self {
+        self.style = style;
+        self
+    }
+    pub fn push(&mut self, message: impl Into<String>, lifetime: Duration) {
+        self.entries.push(Notice {
+            message: message.into(),
+            lifetime,
+            start: None,
+        });
+    }
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+    pub fn clear(&mut self) {
+        self.entries.clear();
+    }
+    pub fn show(&mut self, ui: &mut Ui) {
+        let s = self.style.resolve(ui);
+        let now = ui.input(|i| i.time);
+        self.entries.retain_mut(|notice| {
+            let age = (now - *notice.start.get_or_insert(now)).max(0.);
+            let remaining = notice.lifetime.as_secs_f64() - age;
+            if remaining <= 0. {
+                return false;
+            }
+            let area = s.area(ui, s.t.height);
+            let anim = f64::from(s.seconds.max(0.));
+            let visible = ui.is_rect_visible(area);
+            let delay = if visible && remaining > anim {
+                remaining - anim
+            } else {
+                remaining
+            };
+            if let Ok(delay) = Duration::try_from_secs_f64(delay) {
+                ui.ctx().request_repaint_after(delay);
+            }
+            if visible {
+                let alpha = s.phase(ui, age.min(remaining));
+                let mut p = ui.painter().with_clip_rect(area.intersect(ui.clip_rect()));
+                p.multiply_opacity(alpha);
+                p.rect_filled(area, s.t.radius, s.t.surface);
+                let center = area.left_center() + vec2(s.t.gap + s.t.font_size / 2., 0.);
+                icon(&p, Icon::Check, center, s.t.font_size, s.t.accent);
+                text(&notice.message)
+                    .size(s.t.font_size)
+                    .color(s.t.ink)
+                    .width((area.width() - s.t.font_size - s.t.gap * 3.).max(0.))
+                    .at(
+                        &p,
+                        area.left_center() + vec2(s.t.font_size + s.t.gap * 2., 0.),
+                        Align2::LEFT_CENTER,
+                    );
+            }
+            true
+        });
+    }
+}

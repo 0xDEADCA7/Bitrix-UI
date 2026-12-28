@@ -1,18 +1,32 @@
 //! Layout-aware egui widgets. Pass values by reference, and keys independent of labels.
+mod actions;
+mod audio;
 mod avatar;
+mod charts;
 mod collection;
+mod counter;
+mod dials;
 mod fields;
 mod pin;
+mod status;
 mod table;
 mod tabs;
+mod visual;
 
+pub use actions::*;
+pub use audio::*;
 pub use avatar::*;
+pub use charts::*;
 pub use collection::*;
+pub use counter::*;
+pub use dials::*;
 pub use fields::*;
 pub use pin::*;
+pub use status::*;
 pub use table::*;
 pub(crate) use tabs::indexed_tabs;
 pub use tabs::*;
+pub use visual::WidgetStyle;
 
 use crate::{ControlStyle, Theme};
 use egui::{Color32, Id, Rect, Response, Sense, Ui, UiBuilder, UiStackInfo, vec2};

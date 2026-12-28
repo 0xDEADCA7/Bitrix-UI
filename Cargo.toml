@@ -16,6 +16,8 @@ shadcn-egui-font-geist = "0.12"
 unicode-segmentation = "1"
 
 [dev-dependencies]
+eframe = { version = "=0.38.1", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+png = "0.18"
 cpu-time = "1"
 stats_alloc = "0.1"
 
