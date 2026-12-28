@@ -343,26 +343,19 @@ pub fn choice(
     let left = Rect::from_min_size(r.min + vec2(pad, pad), vec2(widths[0], h - pad * 2.0));
     let right = Rect::from_min_size(left.right_top(), vec2(widths[1], h - pad * 2.0));
     let id = ui.make_persistent_id(("choice", title));
-    let cells = [left, right]
-        .into_iter()
-        .enumerate()
-        .map(|(i, r)| {
-            ui.interact(r, id.with(i), Sense::click())
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
-        })
-        .collect::<Vec<_>>();
+    let cells = [(0_usize, left), (1, right)].map(|(i, r)| {
+        ui.interact(r, id.with(i), Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+    });
     let old = *on;
     if let Some(index) = crate::selection(ui, &cells) {
         *on = index == 1;
     }
     let p = ui.painter();
     p.rect_filled(r, CornerRadius::same(SEGMENT_RADIUS), theme.raised);
-    let t = Effects::current(ui.ctx()).toggle.toggle(
-        ui.ctx(),
-        ui.make_persistent_id(("choice", title)),
-        *on,
-        theme.motion.toggle,
-    );
+    let t = Effects::current(ui.ctx())
+        .toggle
+        .toggle(ui.ctx(), id, *on, theme.motion.toggle);
     let knob = Rect::from_min_max(left.min.lerp(right.min, t), left.max.lerp(right.max, t));
     p.rect_filled(
         knob,
