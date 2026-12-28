@@ -239,3 +239,12 @@ impl Motion {
         }
     }
 }
+
+/// Disabling a transition in the theme also disables local overrides.
+pub(crate) fn duration(global: f32, local: Option<f32>) -> f32 {
+    if global <= 0.0 {
+        0.0
+    } else {
+        local.unwrap_or(global)
+    }
+}

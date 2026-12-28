@@ -232,11 +232,7 @@ impl Bar {
         let mut indicator = None;
         if let Some(index) = items.iter().position(|item| item.value == *value) {
             let time = Theme::current(ui.ctx()).motion.toggle;
-            let duration = if time <= 0.0 {
-                0.0
-            } else {
-                style.duration.unwrap_or(time)
-            };
+            let duration = crate::theme::duration(time, style.duration);
             let offset = style
                 .easing
                 .unwrap_or_else(|| Effects::current(ui.ctx()).toggle)

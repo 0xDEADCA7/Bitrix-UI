@@ -64,11 +64,7 @@ impl Control {
         ui.make_persistent_id(("bitrix", kind, self.key))
     }
     fn duration(self, default: f32) -> f32 {
-        if default <= 0.0 {
-            0.0
-        } else {
-            self.style.duration.unwrap_or(default)
-        }
+        crate::theme::duration(default, self.style.duration)
     }
 
     fn colors(self, ui: &Ui) -> (Theme, Color32, Color32, Color32) {

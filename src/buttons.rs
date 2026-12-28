@@ -246,11 +246,7 @@ pub fn switch_in(
         resp.mark_changed();
     }
     resp.widget_info(|| WidgetInfo::selected(Role::Switch, ui.is_enabled(), *on, label));
-    let seconds = if theme.motion.toggle <= 0.0 {
-        0.0
-    } else {
-        style.duration.unwrap_or(theme.motion.toggle)
-    };
+    let seconds = crate::theme::duration(theme.motion.toggle, style.duration);
     let t = style
         .easing
         .unwrap_or_else(|| Effects::current(ui.ctx()).toggle)
