@@ -56,6 +56,19 @@ impl Text<'_> {
     }
 
     pub fn at_with(self, p: &Painter, pos: Pos2, align: Align2, layout: TextLayout) -> Rect {
+        let (galley, color) = self.layout(p, align, layout);
+        let r = align.anchor_size(pos, galley.size());
+        // При выравнивании строк galley отсчитывается от точки привязки.
+        p.galley(pos2(pos.x, r.top()), galley, color);
+        r
+    }
+
+    pub(crate) fn layout(
+        self,
+        p: &Painter,
+        align: Align2,
+        layout: TextLayout,
+    ) -> (std::sync::Arc<egui::Galley>, Color32) {
         let theme = Theme::current(p.ctx());
         let color = self.color.unwrap_or(theme.text);
         let tight = if self.size >= 100.0 {
@@ -88,11 +101,7 @@ impl Text<'_> {
             overflow_character: layout.overflow,
         };
         job.halign = align.x();
-        let g = p.layout_job(job);
-        let r = align.anchor_size(pos, g.size());
-        // При выравнивании строк galley отсчитывается от точки привязки.
-        p.galley(pos2(pos.x, r.top()), g, color);
-        r
+        (p.layout_job(job), color)
     }
 }
 

@@ -1,5 +1,5 @@
 use crate::{Effects, FULL, Icon, Theme, X, icon, rect, square, text};
-use egui::{Align2, Color32, CornerRadius, Painter, Rect, Stroke, StrokeKind, Ui, vec2};
+use egui::{Align2, CornerRadius, Painter, Rect, Stroke, StrokeKind, Ui, vec2};
 pub fn pin_cells(p: &Painter, y: f32, digits: &str, active: bool) {
     PinStyle::default().paint(p, rect(X, y, FULL, 58.0), digits, active)
 }
@@ -108,14 +108,13 @@ pub fn progress_in(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, area: R
         theme.motion.progress,
     );
     let label = format!("{}%", (part * 100.0).floor() as u32);
-    let digits = |p: &Painter, ink: Color32| {
-        text(&label)
-            .size(120.0 * k)
-            .width(r.width())
-            .weight(600.0)
-            .color(ink)
-            .at(p, r.center(), Align2::CENTER_CENTER)
-    };
+    let (digits, _) = text(&label)
+        .size(120.0 * k)
+        .width(r.width())
+        .weight(600.0)
+        .layout(p, Align2::CENTER_CENTER, Default::default());
+    let ink = Rect::from_center_size(r.center(), digits.size());
+    let origin = ink.center_top();
     // Края на целых точках, иначе просветы размываются.
     let edge = |i: usize| (i as f32 * (FULL + 2.0) / TILES as f32).round() * k;
     let place = |(row, col): (usize, usize)| {
@@ -139,7 +138,7 @@ pub fn progress_in(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, area: R
         let (cell, round) = place(tile);
         p.rect_filled(cell, round, theme.surface);
     }
-    let ink = digits(p, theme.text);
+    p.galley(origin, digits.clone(), theme.text);
     // Плитка вырастает из середины, поэтому между процентами тоже видно движение.
     const AT_ONCE: f32 = 3.0;
     let front = t * (ORDER.len() as f32 + AT_ONCE);
@@ -159,10 +158,8 @@ pub fn progress_in(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, area: R
             cell
         };
         if cover.intersects(ink) {
-            digits(
-                &p.with_clip_rect(cover.intersect(p.clip_rect())),
-                theme.background,
-            );
+            p.with_clip_rect(cover.intersect(p.clip_rect()))
+                .galley_with_override_text_color(origin, digits.clone(), theme.background);
         }
     }
 }
