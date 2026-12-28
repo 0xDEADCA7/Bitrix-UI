@@ -43,6 +43,8 @@ pub const W: f32 = 440.0;
 pub const H: f32 = 692.0;
 pub const X: f32 = 24.0;
 pub const FULL: f32 = 392.0;
+/// Space between blocks of a screen and between two buttons in a row.
+pub const GAP: f32 = 12.0;
 
 pub fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect::from_min_size(pos2(x, y), vec2(w, h))
@@ -81,6 +83,10 @@ pub fn app_icon(size: u32) -> egui::IconData {
 #[cfg(doctest)]
 #[doc = include_str!("../GUIDE.md")]
 struct Guide;
+
+#[cfg(doctest)]
+#[doc = include_str!("../DESIGN_SYSTEM.md")]
+struct DesignSystem;
 
 #[cfg(test)]
 mod tests {

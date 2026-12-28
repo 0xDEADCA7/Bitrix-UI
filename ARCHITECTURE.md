@@ -36,9 +36,12 @@ See the [design notes and references in Russian](DESIGN.ru.md) for the reasoning
 | [src/typography.rs](src/typography.rs), [src/icons.rs](src/icons.rs) | Text layout and glyph or vector drawing |
 | [src/buttons.rs](src/buttons.rs), [src/controls.rs](src/controls.rs), [src/dropdown.rs](src/dropdown.rs) | Hit testing, forms, keyboard selection and feedback |
 | [src/transfer.rs](src/transfer.rs), [src/qr.rs](src/qr.rs) | Scalable PIN, transfer and QR visuals |
-| [src/theme.rs](src/theme.rs) | Context theme storage, button overrides, motion settings and custom transitions |
+| [src/theme.rs](src/theme.rs) | Context theme storage, button overrides, metrics, motion settings and custom transitions |
+| [src/widgets](src/widgets/mod.rs) | Layout-aware widgets, their shared style and input helpers |
+| [src/window.rs](src/window.rs) | Optional native window frame |
 | [Cargo.toml](Cargo.toml) | egui, QR encoder and bundled Geist font dependencies |
 | [GUIDE.md](GUIDE.md) | Integration guide, compiled as documentation tests |
+| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), [AGENTS.md](AGENTS.md) | Exact style rules for AI agents, in Russian. Tables are checked against the code |
 | [playground](playground/README.md) | Browser page built from the library with WebAssembly |
 
 ## Ownership and identity
