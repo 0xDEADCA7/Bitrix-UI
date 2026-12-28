@@ -77,7 +77,15 @@ impl Gallery {
         }
     }
 
-    pub fn theme(&self, accent: u32, speed: f32, face: &str, pack: &str, ease: &str) {
+    pub fn theme(
+        &self,
+        accent: u32,
+        speed: f32,
+        face: &str,
+        pack: &str,
+        ease: &str,
+        colorful: bool,
+    ) {
         if let Some(app) = self.0.app_mut::<Demo>() {
             let [_, r, g, b] = accent.to_be_bytes();
             let mut t = Theme {
@@ -97,6 +105,12 @@ impl Gallery {
                 "Phosphor" => IconSet::Phosphor,
                 _ => IconSet::Bitrix,
             }
+            .install(&app.ctx);
+            (if colorful {
+                DetailPalette::Colorful
+            } else {
+                DetailPalette::Bitrix
+            })
             .install(&app.ctx);
             let curve = match ease {
                 "Smooth" => Easing::Smooth,
@@ -265,9 +279,7 @@ impl Demo {
                 ui.place(Rect::from_center_size(mid, vec2(392., side)), group);
             }
             "identity" => {
-                let avatar = Avatar::new(&label)
-                    .illustration(4)
-                    .presence(Presence::Online);
+                let avatar = Avatar::new(&label).presence(Presence::Online);
                 ui.place(
                     area,
                     Identity::new(avatar, &self.get("detail")).height(area.height()),
@@ -276,11 +288,7 @@ impl Demo {
             "favorite" => {
                 let mut starred = self.on("on");
                 if ui
-                    .place(
-                        panel,
-                        Favorite::new("person", &label, &mut starred)
-                            .color(Color32::from_rgb(255, 201, 97)),
-                    )
+                    .place(panel, Favorite::new("person", &label, &mut starred))
                     .changed()
                 {
                     self.report("on", starred);
@@ -288,7 +296,7 @@ impl Demo {
             }
             "search" => {
                 let mut value = self.get("value");
-                let r = Rect::from_center_size(mid, vec2(area.width(), 40.0));
+                let r = Rect::from_center_size(mid, vec2(area.width(), Tokens::current(ui).height));
                 if ui
                     .place(r, Search::new("search", &mut value, &label))
                     .changed()
@@ -358,7 +366,7 @@ impl Demo {
                 let total = self.num("total") as usize;
                 self.page_state.resize(self.num("perPage") as usize, total);
                 ui.place(
-                    Rect::from_center_size(mid, vec2(area.width(), 40.0)),
+                    Rect::from_center_size(mid, vec2(area.width(), Tokens::current(ui).height)),
                     Pagination::new("pages", &mut self.page_state, total),
                 );
             }
@@ -505,6 +513,7 @@ impl Demo {
                     SwitchStyle {
                         radius: self.num("radius") as u8,
                         knob_radius: self.num("knob") as u8,
+                        hit_padding: 8.0,
                         padding: self.num("pad"),
                         ..Default::default()
                     },
@@ -532,8 +541,15 @@ impl Demo {
                     row_height: self.num("rowHeight"),
                     ..Default::default()
                 })
-                .show(ui, "demo", r, "Language", &list, &mut at)
-                {
+                .show_with_chevron(
+                    ui,
+                    "demo",
+                    r,
+                    "Language",
+                    &list,
+                    &mut at,
+                    self.on("animate"),
+                ) {
                     self.report("selected", at);
                 }
             }

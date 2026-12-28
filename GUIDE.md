@@ -228,7 +228,7 @@ fn form(ui: &mut egui::Ui, name: &mut String, enabled: &mut bool, limit: &mut f3
 
 The example uses absolute coordinates. Reserve space separately when mixing with flow layout. Checkboxes, radio buttons, text fields, sliders and keyed switches return an egui response. Use `.changed()` for value changes. Tabs return a boolean. Tab and Shift+Tab move focus. Space or Enter activates focused choices. Tabs and sliders support horizontal arrows, Home and End. Sliders accept reversed ranges and continuous dragging with a zero step. Set `Control::enabled(false)` for a read-only control. A zero theme duration takes precedence over local durations.
 
-`DropdownStyle::show` adds row height, visible row count, type size, fill, corner and gap overrides. Arrow keys move the cursor and scroll long lists. The default opens up to eight rows.
+`DropdownStyle::show` adds row height, visible row count, type size, fill, corner and gap overrides. Arrow keys move the cursor and scroll long lists. The default opens up to eight rows. Use `show_with_chevron` with a final argument of `true` to animate the arrow.
 
 ## 8. Responsive transfer screens
 
@@ -266,6 +266,8 @@ fn person(ui: &mut egui::Ui, query: &mut String, favorite: &mut bool, notify: &m
 }
 ```
 
+Portraits, status dots and stars use Bitrix colors by default. Call `bitrix_ui::DetailPalette::Colorful.install(ctx)` to enable the multicolor palette. Call `bitrix_ui::DetailPalette::Bitrix.install(ctx)` to restore the default. Local overrides through `Avatar::colors`, `Avatar::indicator` and `Favorite::color` take priority.
+
 `Avatar` accepts a host-owned texture. The widget crops to the center of the image. Keep the handle alive while painting. For a group use `AvatarGroup::new(&avatars).limit(4)`. For an empty result use `EmptyState`. For pending data use `Skeleton`. Its pulse follows the current motion setting.
 
 ```rust
@@ -281,7 +283,7 @@ fn portraits(ui: &mut egui::Ui, image: Option<&egui::TextureHandle>) {
 
 ## 10. Separate selection from content
 
-Values stay stable across translations and reordering. Keep keys unique. When the application removes the selected value, choose the next available value in application state. An unmatched value leaves the strip unselected. Manual activation lets a user browse with arrows before committing with Enter or Space.
+The default segmented tabs share the geometry of the Settings choice. Use `.variant(TabVariant::Underline)` to switch to an underline. Values stay stable across translations and reordering. Keep keys unique. When the application removes the selected value, choose the next available value in application state. An unmatched value leaves the strip unselected. Manual activation lets a user browse with arrows before committing with Enter or Space.
 
 ```rust
 use bitrix_ui::{Tab, Tabs, TabVariant};

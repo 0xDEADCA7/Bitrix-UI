@@ -101,7 +101,7 @@ pub fn progress_in(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, area: R
     let p = ui.painter();
     let gap = 2.0 * k;
     let part = crate::fraction(part);
-    let t = Effects::current(ui.ctx()).progress.animate(
+    let t = Effects::current(ui.ctx()).progress.value(
         ui.ctx(),
         ui.make_persistent_id(("progress", key)),
         part,

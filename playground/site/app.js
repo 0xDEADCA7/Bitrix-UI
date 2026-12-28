@@ -21,10 +21,10 @@ const box = (w, h, dy = 0) => `rect(${[220 - w / 2, 252 - h / 2 + dy, +w, +h].ma
 const ink = p => p.color === 'Text' ? 'theme.text' : p.color === 'Muted' ? 'theme.muted' : 'theme.error';
 const names = p => p.options.split(',').map(s => str(s.trim())).join(', ');
 
-const controls = (w,h,withText=true,interactive=true) => [
+const controls = (w,h,withText=true,interactive=true,fontSize=15) => [
   range('width','Width',w,80,392), range('height','Height',h,24,80),
-  range('radius','Radius',10,0,30),
-  ...(withText ? [range('size','Text size',15,11,24)] : []),
+  range('radius','Radius',14,0,30),
+  ...(withText ? [range('size','Text size',fontSize,11,24)] : []),
   ...(interactive ? [flag('disabled','Disabled',false)] : [])
 ];
 const control = (key,p) => `Control::new("${key}", ${box(p.width,p.height)})\n    .style(ControlStyle { radius: ${p.radius}, size: ${f(p.size ?? 15)}, ..Default::default() })${p.disabled ? '\n    .enabled(false)' : ''}\n    `;
@@ -33,20 +33,20 @@ const panel = p => box(p.side,p.side);
 const groups = {
   Workspace: [
     ['directory','Team directory',[
-      pick('portrait','Avatars',['Mixed','Faces','Initials']),
+      pick('portrait','Avatars',['Initials','Mixed','Faces']),
       flag('compact','Compact rows',false),flag('loading','Loading state',false)]],
   ],
   People: [
-    ['avatar','Avatar',[word('label','Name','Maya Chen'), flag('face','Illustration',true),
+    ['avatar','Avatar',[word('label','Name','Maya Chen'), flag('face','Illustration',false),
       range('seed','Character',2,0,20,1,''), list('presence','Presence',['Online','Away','Busy','Offline','Hidden']),
-      range('side','Size',104,24,160), range('radius','Corner radius',64,0,80)],
+      range('side','Size',104,24,160), range('radius','Corner radius',38,0,80)],
       p => `${hasPhoto?'// Pass a loaded egui::TextureHandle as photo.\n':''}ui.add(Avatar::new(${str(p.label)})${hasPhoto?'\n    .image(&photo)':''}\n    .size(${f(p.side)}).radius(${p.radius})${p.face?'\n    .illustration('+p.seed+')':''}${p.presence==='Hidden'?'':'\n    .presence(Presence::'+p.presence+')'});`],
-    ['avatar-group','Avatar group',[range('side','Size',60,18,72),range('limit','Max visible',5,1,8,1,''),range('overlap','Overlap',24,0,65,1,'%')],
+    ['avatar-group','Avatar group',[range('side','Size',60,18,72),range('limit','Max visible',5,1,8,1,''),range('overlap','Overlap',12,0,65,1,'%')],
       p => `let names = ["Ana", "Leo", "Eli", "Paul", "Ada", "Maya", "Luz", "Max"];\nlet items: Vec<_> = names.iter().enumerate()\n    .map(|(i, name)| Avatar::new(name).illustration(i as u64)).collect();\nui.add(AvatarGroup::new(&items).limit(${p.limit})\n    .size(${f(p.side)}).overlap(${f(+p.overlap/100)}));`],
     ['identity','Identity',[word('label','Name','Maya Chen'),word('detail','Subtitle','maya@orbit.example'),range('width','Width',220,90,392),range('height','Height',64,38,86)],
-      p=>`let avatar = Avatar::new(${str(p.label)}).illustration(4).presence(Presence::Online);\nui.place(${box(p.width,p.height)}, Identity::new(avatar, ${str(p.detail)}).height(${f(p.height)}));`],
+      p=>`let avatar = Avatar::new(${str(p.label)}).presence(Presence::Online);\nui.place(${box(p.width,p.height)}, Identity::new(avatar, ${str(p.detail)}).height(${f(p.height)}));`],
     ['favorite','Favorite',[word('label','Accessible label','Star member'),flag('on','Starred',true),range('side','Hit area',38,24,40)],
-      p=>`ui.place(${box(p.side,p.side)}, Favorite::new("person", ${str(p.label)}, &mut enabled)\n    .color(Color32::from_rgb(255, 201, 97)));`],
+      p=>`ui.place(${box(p.side,p.side)}, Favorite::new("person", ${str(p.label)}, &mut enabled));`],
   ],
   Collections: [
     ['search','Search',[word('label','Placeholder','Search members'),word('value','Query',''),range('width','Width',320,100,392)],
@@ -56,7 +56,7 @@ const groups = {
     ['sort','Sortable table',[range('width','Width',336,220,392),range('height','Height',346,140,400)],
       p => `let key = ui.make_persistent_id("files-order");\nlet mut order = ui.data(|d| d.get_temp::<Sort<usize>>(key)).unwrap_or_default();\nlet rows = [("Maya", 32), ("Theo", 15), ("Ada", 32), ("Leo", 24), ("Niko", 61), ("Elise", 42)];\nlet columns = [Column::new(0, "Member").weight(2.0), Column::new(1, "Files")];\nlet table = Table::new("sample", &columns).row_height(44.0);\nlet mut child = ui.new_child(egui::UiBuilder::new().max_rect(${box(p.width,p.height)}));\nif table.header(&mut child, &mut order) {\n    ui.data_mut(|d| d.insert_temp(key, order.clone()));\n}\nlet visible = order.rows(&rows, |_| true, |key, a, b| match key {\n    0 => a.0.cmp(b.0),\n    _ => a.1.cmp(&b.1),\n});\ntable.body(&mut child, &visible, |record| record.0, |ui, column, &&(name, n)| {\n    if *column == 0 {\n        ui.add(Identity::new(Avatar::new(name), "").height(44.0));\n    } else {\n        text(&n.to_string()).at(ui.painter(), ui.max_rect().left_center(), Align2::LEFT_CENTER);\n    }\n});`],
     ['pagination','Pagination',[range('total','Records',68,0,250,1,''),range('perPage','Page size',10,1,40,1,''),range('width','Width',288,180,392)],
-      p=>`let key = ui.make_persistent_id("files-page");\nlet mut page = ui.data(|d| d.get_temp::<Page>(key)).unwrap_or_else(|| Page::new(${p.perPage}));\npage.resize(${p.perPage}, ${p.total});\nui.place(${box(p.width,40)}, Pagination::new("pages", &mut page, ${p.total}));\nui.data_mut(|d| d.insert_temp(key, page));`],
+      p=>`let key = ui.make_persistent_id("files-page");\nlet mut page = ui.data(|d| d.get_temp::<Page>(key)).unwrap_or_else(|| Page::new(${p.perPage}));\npage.resize(${p.perPage}, ${p.total});\nui.place(${box(p.width,38)}, Pagination::new("pages", &mut page, ${p.total}));\nui.data_mut(|d| d.insert_temp(key, page));`],
     ['large-list','Virtual list',[range('rows','Records',10000,100,10000,100,''),range('width','Width',240,140,392),range('height','Height',320,120,420)],
       p=>`// Prepare once in your app state.\nlet records: Vec<usize> = (0..${p.rows}).collect();\nlet mut child = ui.new_child(egui::UiBuilder::new().max_rect(${box(p.width,p.height)}));\nVirtualList::new("log", ${f(p.height)}, 42.0).show(\n    &mut child, &records, |id| *id, |ui, id| {\n        let name = format!("Record {:05}", id + 1);\n        let avatar = Avatar::new(&name).illustration(*id as u64);\n        ui.add(Identity::new(avatar, "").height(42.0));\n    }\n);`],
     ['empty-state','Empty state',[word('label','Heading','No members found'),word('detail','Description','Try a different name or role.'),list('icon','Icon',ICONS),range('width','Width',320,140,392),range('height','Height',160,130,220)],
@@ -87,12 +87,12 @@ const groups = {
       pick('fill', 'Fill', ['Surface', 'Background']), range('size', 'Size', 52, 32, 120)],
       p => `let theme = Theme::current(ui.ctx());\nif icon_button(ui, ${box(p.size, p.size)}, Icon::${p.icon}, ${str(p.label)}, theme.${p.fill.toLowerCase()}, theme.text) {\n    // clicked\n}`],
     ['switch', 'Switch', [flag('on', 'On', true), range('width','Width',44,40,120),range('height','Height',28,20,40), range('radius','Radius',10,0,20),range('knob','Thumb radius',7,0,20),range('pad','Padding',4,1,9)],
-      p => `let style = SwitchStyle { radius: ${p.radius}, knob_radius: ${p.knob}, padding: ${f(p.pad)}, ..Default::default() };\nswitch_in(ui, "notify", ${box(p.width,p.height)}, &mut enabled, "Notifications", style);`],
+      p => `let style = SwitchStyle { hit_padding: 8.0, radius: ${p.radius}, knob_radius: ${p.knob}, padding: ${f(p.pad)}, ..Default::default() };\nswitch_in(ui, "notify", ${box(p.width,p.height)}, &mut enabled, "Notifications", style);`],
     ['checkbox', 'Checkbox', [word('label','Label','Remember this device'),flag('on','Checked',true),...controls(230,40)],
       p => `${control('checkbox',p)}.checkbox(ui, ${str(p.label)}, &mut enabled);`],
     ['radio', 'Radio group', [range('selected','Selected index',0,0,2,1,''),range('width','Width',168,96,392),flag('disabled','Disabled',false)],
       p => `for (i, label) in ["Private", "Team", "Anyone"].iter().enumerate() {\n    let area = ${box(p.width,36)}.translate(vec2(0.0, (i as f32 - 1.0) * 44.0));\n    Control::new(("visibility", i), area).enabled(${!p.disabled}).radio(ui, label, &mut selected, i);\n}`],
-    ['tabs','Tabs',[range('selected','Selected index',0,0,2,1,''),flag('segmented','Segmented',true),flag('manual','Manual activation',false),...controls(320,48)],
+    ['tabs','Tabs',[range('selected','Selected index',0,0,2,1,''),flag('segmented','Segmented',true),flag('manual','Manual activation',false),...controls(320,38,true,true,14)],
       p => `let items = [Tab::new(0, "Files"), Tab::new(1, "People"), Tab::new(2, "Activity")];\nlet tokens = Tokens { height: ${f(p.height)}, radius: ${p.radius}, font_size: ${f(p.size)}, ..Tokens::current(ui) };\ntokens.scope(ui, |ui| {\n    ${p.disabled?'ui.disable();\n    ':''}ui.add(Tabs::new("demo-tabs", &items, &mut selected)\n        .width(${f(p.width)}).manual(${p.manual})\n        .variant(TabVariant::${p.segmented?'Segmented':'Underline'}));\n});`],
     ['text-field','Text field',[word('label','Placeholder','Enter a name'),word('value','Sample text',''),flag('mask','Mask preview',false),...controls(288,48)],
       p => `${control('text-field',p)}.text_field(ui, ${str(p.label)}, &mut value, ${p.mask});`],
@@ -105,8 +105,8 @@ const groups = {
     ['dropdown', 'Dropdown', [
       word('options', 'Options, comma separated', 'English, Deutsch, Polski'),
       range('selected', 'Selected index', 0, 0, 2, 1, ''),
-      range('width', 'Width', 200, 120, 392), range('height', 'Height', 44, 34, 64),range('limit','Visible rows',5,1,6,1,''),range('rowHeight','Row height',37,28,48)],
-      p => `let style = DropdownStyle { max_rows: ${p.limit}, row_height: ${f(p.rowHeight)}, ..Default::default() };\nif style.show(ui, "language", ${box(p.width, p.height, -132)}, "Language", &[${names(p)}], &mut selected) {\n    // changed\n}`],
+      range('width', 'Width', 200, 120, 392), range('height', 'Height', 44, 34, 64),range('limit','Visible rows',8,1,8,1,''),range('rowHeight','Row height',37,28,48),flag('animate','Animate chevron',false)],
+      p => `let style = DropdownStyle { max_rows: ${p.limit}, row_height: ${f(p.rowHeight)}, ..Default::default() };\nif style.show_with_chevron(ui, "language", ${box(p.width, p.height, -132)}, "Language", &[${names(p)}], &mut selected, ${p.animate}) {\n    // changed\n}`],
   ],
   Display: [
     ['badge','Badge',[word('label','Label','Connected'),...controls(120,32,true,false)],
@@ -196,20 +196,22 @@ $('#photo').onchange=async e=>{
     if(generation===photoGeneration) $('#photo-status').textContent='Choose a readable PNG, JPEG or WebP image.';
   } finally {image?.close();}
 };
-let accent = 'c4abff';
-const face=$('#font'), pack=$('#pack'), ease=$('#ease'), speed=$('#speed');
+const defaultAccent = 'f4f4f4';
+let accent = defaultAccent;
+const colorful=$('#colorful'), face=$('#font'), pack=$('#pack'), ease=$('#ease'), speed=$('#speed');
 const motion = $('#motion'), still = matchMedia('(prefers-reduced-motion: reduce)');
 
 // `use` lines for the names a snippet mentions.
-const UI = ['Table','Column','Avatar','AvatarGroup','Presence','Identity','Favorite','Search','Chip','Sort','SortHeader','Page','Pagination','VirtualList','EmptyState','Skeleton','Tab','Tabs','TabVariant','Tokens','DropdownStyle','Control','ControlStyle','SwitchStyle','PinStyle','switch_in','waiting_in','done_in','failed_in','progress_in','Easing','Effects','Typeface','IconSet','ButtonStyle', 'Icon', 'Kind', 'Motion', 'Qr', 'TEXT', 'Theme', 'button', 'choice', 'done', 'dropdown', 'failed', 'icon', 'icon_button', 'mark', 'rect', 'row', 'scroll_style', 'square', 'styled_button', 'switch', 'text', 'waiting'];
+const UI = ['DetailPalette','Table','Column','Avatar','AvatarGroup','Presence','Identity','Favorite','Search','Chip','Sort','SortHeader','Page','Pagination','VirtualList','EmptyState','Skeleton','Tab','Tabs','TabVariant','Tokens','DropdownStyle','Control','ControlStyle','SwitchStyle','PinStyle','switch_in','waiting_in','done_in','failed_in','progress_in','Easing','Effects','Typeface','IconSet','ButtonStyle', 'Icon', 'Kind', 'Motion', 'Qr', 'TEXT', 'Theme', 'button', 'choice', 'done', 'dropdown', 'failed', 'icon', 'icon_button', 'mark', 'rect', 'row', 'scroll_style', 'square', 'styled_button', 'switch', 'text', 'waiting'];
 const EGUI = ['vec2','Align2', 'Color32', 'FontFamily', 'ScrollArea', 'pos2'];
 function snippet() {
   const setup = [];
-  if (accent !== 'f4f4f4') setup.push(`theme.text = Color32::from_rgb(${accent.match(/../g).map(s => parseInt(s, 16)).join(', ')});`, 'theme.secondary.ink = Some(TEXT);');
+  if (accent !== defaultAccent) setup.push(`theme.text = Color32::from_rgb(${accent.match(/../g).map(s => parseInt(s, 16)).join(', ')});`, 'theme.secondary.ink = Some(TEXT);');
   if (face.value !== 'Geist') setup.push(`theme.family = Typeface::${face.value}.family();`);
   if (!motion.checked) setup.push('theme.motion = Motion::OFF;');
   else if (+speed.value !== 1) setup.push(`theme.motion = theme.motion.speed(${f(speed.value)});`);
   if (setup.length) setup.unshift('let mut theme = Theme::default();'), setup.push('theme.install(ui.ctx());', '');
+  if (colorful.checked) setup.push('DetailPalette::Colorful.install(ui.ctx());');
   if (pack.value !== 'Bitrix') setup.push(`IconSet::${pack.value}.install(ui.ctx());`);
   if (motion.checked && ease.value !== 'Linear') setup.push(`let curve = Easing::${ease.value};\nEffects { hover: curve, toggle: curve, progress: curve, ..Default::default() }.install(ui.ctx());`);
   if (setup.length) setup.unshift('// Run once after bitrix_ui::fonts(ctx), or when settings change.');
@@ -232,7 +234,7 @@ function refresh() {
   $('#copy').textContent = 'Copy';
 }
 function theme() {
-  gallery?.theme(parseInt(accent, 16), motion.checked ? +speed.value : 0, face.value, pack.value, ease.value);
+  gallery?.theme(parseInt(accent, 16), motion.checked ? +speed.value : 0, face.value, pack.value, ease.value, colorful.checked);
   refresh();
 }
 function change(name, value) {
@@ -331,7 +333,7 @@ function open() {
   theme();
 }
 
-for (const [title, value] of Object.entries({White: 'f4f4f4', Mint: '70e5bb', Sky: '89bdff', Lilac: 'c4abff', Rose: 'ff9bb9', Gold: 'ffca77'})) {
+for (const [title, value] of Object.entries({White: defaultAccent, Mint: '70e5bb', Sky: '89bdff', Lilac: 'c4abff', Rose: 'ff9bb9', Gold: 'ffca77'})) {
   const el = Object.assign(document.createElement('button'), {value, title});
   el.style.background = '#' + value;
   el.setAttribute('aria-label', title);
@@ -354,11 +356,11 @@ filter.onkeydown=e=>{
   if(e.key==='Escape'){filter.value='';filterPages();}
   if(e.key==='Enter')document.querySelector('nav a:not([hidden])')?.click();
 };
-for (const el of [face,pack,ease,speed]) el.oninput = theme;
+for (const el of [face,pack,ease,speed,colorful]) el.oninput = theme;
 motion.checked = !still.matches;
 motion.oninput = theme;
 $('form').onsubmit = e => e.preventDefault();
-$('#reset').onclick = () => { accent = 'c4abff'; face.value='Geist'; pack.value='Bitrix'; ease.value='Linear'; speed.value=1; motion.checked = !still.matches; open(); };
+$('#reset').onclick = () => { accent = defaultAccent; colorful.checked=false; face.value='Geist'; pack.value='Bitrix'; ease.value='Linear'; speed.value=1; motion.checked = !still.matches; open(); };
 $('#copy').onclick = async () => {
   try {
     await navigator.clipboard.writeText($('code').textContent);

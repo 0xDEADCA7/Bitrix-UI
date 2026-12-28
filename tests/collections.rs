@@ -253,3 +253,131 @@ fn pagination_buttons_change_only_within_bounds() {
         assert_eq!(page.index(), index);
     }
 }
+
+#[test]
+fn original_palette_type_and_motion_are_the_defaults() {
+    let ctx = Context::default();
+    let t = Theme::current(&ctx);
+    assert_eq!(
+        [t.background, t.surface, t.raised, t.text, t.muted],
+        [10, 22, 38, 244, 154].map(Color32::from_gray)
+    );
+    assert_eq!(t.error, Color32::from_rgb(255, 138, 117));
+    assert_eq!(t.family, Typeface::Geist.family());
+    assert_eq!(IconSet::current(&ctx), IconSet::Bitrix);
+    assert_eq!(DetailPalette::current(&ctx), DetailPalette::Bitrix);
+    let m = t.motion;
+    assert_eq!(
+        (m.hover, m.toggle, m.progress, m.pulse),
+        (0.12, 0.14, 0.25, 2.4)
+    );
+    let fx = Effects::current(&ctx);
+    assert_eq!([fx.hover, fx.toggle, fx.progress], [Easing::Linear; 3]);
+    let tokens = Tokens::from_theme(&t);
+    assert_eq!(
+        (tokens.height, tokens.radius, tokens.font_size),
+        (38., 14, 14.)
+    );
+    assert_eq!(
+        (tokens.accent, tokens.ink, tokens.border),
+        (TEXT, TEXT, RAISED)
+    );
+}
+
+#[test]
+fn colorful_details_are_opt_in_and_reset_per_context() {
+    let ctx = Context::default();
+    fonts(&ctx);
+    let paint = || {
+        let out = frame(&ctx, vec![], |ui| {
+            ui.add(Avatar::new("Maya Chen").presence(Presence::Online));
+            ui.add(Avatar::new("Leo").illustration(4).presence(Presence::Busy));
+            ui.add(Favorite::new("star", "Star", &mut true));
+            ui.add(Chip::new("chip", "Online", &mut true));
+            ui.add(Search::new("q", &mut String::new(), "Search"));
+            ui.add(Tabs::new(
+                "t",
+                &[Tab::new(0, "One"), Tab::new(1, "Two")],
+                &mut 0,
+            ));
+        });
+        let mut colors = Vec::new();
+        for shape in ctx.tessellate(out.shapes, out.pixels_per_point) {
+            if let egui::epaint::Primitive::Mesh(mesh) = shape.primitive {
+                colors.extend(mesh.vertices.into_iter().map(|v| v.color));
+            }
+        }
+        colors
+    };
+    let default = paint();
+    assert!(default.contains(&TEXT) && default.contains(&RAISED));
+    assert!(default.iter().all(|c| c.r() == c.g() && c.g() == c.b()));
+    DetailPalette::Colorful.install(&ctx);
+    let colors = paint();
+    assert!(colors.contains(&Presence::Online.color()));
+    assert!(colors.contains(&Color32::from_rgb(255, 201, 97)));
+    assert_eq!(
+        DetailPalette::current(&Context::default()),
+        DetailPalette::Bitrix
+    );
+    DetailPalette::Bitrix.install(&ctx);
+    assert_eq!(paint(), default);
+}
+
+#[test]
+fn default_tabs_use_the_same_geometry_and_colors_as_settings_choice() {
+    let render = |tabs: bool, right: bool| {
+        let ctx = Context::default();
+        fonts(&ctx);
+        let output = frame(&ctx, vec![], |ui| {
+            let at = ui.available_rect_before_wrap().min;
+            if tabs {
+                let items = [Tab::new(false, "Private"), Tab::new(true, "Public")];
+                ui.add(Tabs::new("access", &items, &mut { right }).width(182.));
+            } else {
+                choice(
+                    ui,
+                    at + egui::vec2(182., 19.),
+                    &mut { right },
+                    "Access",
+                    ["Private", "Public"],
+                    [88.; 2],
+                );
+            }
+        });
+        output
+            .shapes
+            .into_iter()
+            .map(|s| s.shape)
+            .collect::<Vec<_>>()
+    };
+    for right in [true, false] {
+        assert_eq!(render(true, right), render(false, right));
+    }
+}
+
+#[test]
+fn choice_reserves_its_outline_for_keyboard_navigation() {
+    let ctx = Context::default();
+    let mut value = false;
+    let mut draw = |events| {
+        let out = frame(&ctx, events, |ui| {
+            choice(
+                ui,
+                egui::pos2(210., 46.),
+                &mut value,
+                "Mode",
+                ["A", "B"],
+                [88.; 2],
+            );
+        });
+        out.shapes
+            .iter()
+            .any(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.stroke.width > 0.))
+    };
+    assert!(!draw(vec![]));
+    assert!(!draw(click(170., 46.)));
+    assert!(!draw(vec![]));
+    assert!(draw(key(Key::ArrowLeft)));
+    assert!(!value);
+}

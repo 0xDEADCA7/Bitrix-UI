@@ -20,6 +20,51 @@ pub fn initials(name: &str) -> String {
         .to_uppercase()
 }
 
+/// Optional extra colors for portraits, presence and favorites. Independent of the main accent.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DetailPalette {
+    #[default]
+    Bitrix,
+    Colorful,
+}
+
+impl DetailPalette {
+    pub fn install(self, ctx: &egui::Context) {
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique("bitrix.details"), self));
+        ctx.request_repaint();
+    }
+
+    pub fn current(ctx: &egui::Context) -> Self {
+        ctx.data(|d| d.get_temp(egui::Id::unique("bitrix.details")))
+            .unwrap_or_default()
+    }
+
+    pub fn presence(self, state: Presence, tokens: Tokens) -> Color32 {
+        if self == Self::Colorful {
+            return state.color();
+        }
+        match state {
+            Presence::Online => tokens.accent,
+            Presence::Away => tokens.muted,
+            Presence::Busy => tokens.accent.lerp_to_gamma(tokens.muted, 0.5),
+            Presence::Offline => tokens.muted.lerp_to_gamma(tokens.background, 0.5),
+        }
+    }
+
+    pub(super) fn favorite(self, tokens: Tokens) -> Color32 {
+        match self {
+            Self::Bitrix => tokens.accent,
+            Self::Colorful => Color32::from_rgb(255, 201, 97),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Indicator {
+    Status(Presence),
+    Custom(Color32),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Presence {
     Online,
@@ -28,6 +73,7 @@ pub enum Presence {
     Offline,
 }
 impl Presence {
+    /// Explicit multicolor swatch. Use Avatar::presence to follow the current palette.
     pub fn color(self) -> Color32 {
         match self {
             Self::Online => Color32::from_rgb(83, 211, 149),
@@ -45,9 +91,8 @@ pub struct Avatar<'a> {
     name: &'a str,
     image: Option<SizedTexture>,
     fallback: Option<&'a str>,
-    fill: Option<Color32>,
-    ink: Color32,
-    presence: Option<Color32>,
+    colors: Option<(Color32, Color32)>,
+    presence: Option<Indicator>,
     size: f32,
     radius: Option<u8>,
     face: Option<u64>,
@@ -59,8 +104,7 @@ impl<'a> Avatar<'a> {
             name,
             image: None,
             fallback: None,
-            fill: None,
-            ink: Color32::from_rgb(27, 24, 39),
+            colors: None,
             presence: None,
             size: 40.0,
             radius: None,
@@ -76,8 +120,7 @@ impl<'a> Avatar<'a> {
         self
     }
     pub fn colors(mut self, fill: Color32, ink: Color32) -> Self {
-        self.fill = Some(fill);
-        self.ink = ink;
+        self.colors = Some((fill, ink));
         self
     }
     pub fn fallback(mut self, s: &'a str) -> Self {
@@ -88,11 +131,12 @@ impl<'a> Avatar<'a> {
         self.image = Some(source.into());
         self
     }
-    pub fn presence(self, state: Presence) -> Self {
-        self.indicator(state.color())
+    pub fn presence(mut self, state: Presence) -> Self {
+        self.presence = Some(Indicator::Status(state));
+        self
     }
     pub fn indicator(mut self, color: Color32) -> Self {
-        self.presence = Some(color);
+        self.presence = Some(Indicator::Custom(color));
         self
     }
     /// Deterministic, painted locally and independent of the display name.
@@ -104,15 +148,19 @@ impl<'a> Avatar<'a> {
         self.name
     }
 
-    /// Paint inside a row without adding a second interaction target.
-    pub fn paint(self, ui: &Ui, area: Rect) {
-        let d = area.width().min(area.height()).max(0.0);
-        if d <= 0.0 || !ui.is_rect_visible(area) {
-            return;
+    fn corner(self, d: f32, t: Tokens) -> u8 {
+        self.radius
+            .unwrap_or_else(|| (d * t.radius as f32 / t.height.max(1.0)).round() as u8)
+            .min((d / 2.0).ceil() as u8)
+    }
+
+    fn fallback_colors(self, palette: DetailPalette, t: Tokens) -> (Color32, Color32) {
+        if let Some(colors) = self.colors {
+            return colors;
         }
-        let r = Rect::from_center_size(area.center(), vec2(d, d));
-        let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
-        let radius = self.radius.unwrap_or((d / 2.0).ceil() as u8);
+        if palette == DetailPalette::Bitrix {
+            return (t.border, t.ink);
+        }
         let seed = self.face.unwrap_or_else(|| {
             self.name
                 .bytes()
@@ -128,7 +176,23 @@ impl<'a> Avatar<'a> {
             (186, 224, 142),
         ];
         let (red, green, blue) = colors[(seed % colors.len() as u64) as usize];
-        let fill = self.fill.unwrap_or(Color32::from_rgb(red, green, blue));
+        (
+            Color32::from_rgb(red, green, blue),
+            Color32::from_rgb(27, 24, 39),
+        )
+    }
+
+    /// Paint inside a row without adding a second interaction target.
+    pub fn paint(self, ui: &Ui, area: Rect) {
+        let d = area.width().min(area.height()).max(0.0);
+        if d <= 0.0 || !ui.is_rect_visible(area) {
+            return;
+        }
+        let r = Rect::from_center_size(area.center(), vec2(d, d));
+        let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
+        let t = Tokens::current(ui);
+        let radius = self.corner(d, t);
+        let palette = DetailPalette::current(ui.ctx());
         if let Some(texture) = self
             .image
             .filter(|s| s.size.is_finite() && s.size.x > 0.0 && s.size.y > 0.0)
@@ -143,11 +207,12 @@ impl<'a> Avatar<'a> {
                 .corner_radius(radius)
                 .paint_at(ui, r);
         } else {
+            let (fill, ink) = self.fallback_colors(palette, t);
             p.rect_filled(r, radius, fill);
             if let Some(seed) = self.face {
                 let v = |x: f32, y: f32| r.center() + vec2(x * d, y * d);
                 let dx = if seed % 2 == 0 { -0.045 } else { 0.045 };
-                let mask = fill.lerp_to_gamma(self.ink, 0.82);
+                let mask = fill.lerp_to_gamma(ink, 0.82);
                 let head = Rect::from_center_size(v(dx, 0.02), vec2(d * 0.68, d * 0.57));
                 p.rect_filled(
                     head,
@@ -199,13 +264,17 @@ impl<'a> Avatar<'a> {
                     .size((d * 0.38).max(1.0))
                     .weight(650.0)
                     .width(d * 0.94)
-                    .color(self.ink)
+                    .color(ink)
                     .at(&p, r.center(), Align2::CENTER_CENTER);
             }
         }
-        if let Some(c) = self.presence {
+        if let Some(indicator) = self.presence {
+            let c = match indicator {
+                Indicator::Custom(color) => color,
+                Indicator::Status(state) => palette.presence(state, t),
+            };
             let at = r.center() + vec2(d * 0.337, d * 0.337);
-            p.circle_filled(at, d * 0.151, Tokens::current(ui).background);
+            p.circle_filled(at, d * 0.151, t.background);
             p.circle_filled(at, d * 0.105, c);
         }
     }
@@ -233,7 +302,7 @@ impl<'a> AvatarGroup<'a> {
         Self {
             items,
             size: 34.0,
-            overlap: 0.24,
+            overlap: 0.12,
             limit: 5,
         }
     }
@@ -269,19 +338,23 @@ impl Widget for AvatarGroup<'_> {
         for i in 0..count {
             let center = r.left_center() + vec2(d * 0.5 + i as f32 * step, 0.0);
             let area = Rect::from_center_size(center, vec2(d, d));
-            if i > 0 {
-                ui.painter()
-                    .circle_filled(center, d * 0.5 + 1.6, tokens.background);
-            }
-            if i + 1 == count && count < self.items.len() {
-                let label = format!("+{}", self.items.len() - i);
+            let label;
+            let avatar = if i + 1 == count && count < self.items.len() {
+                label = format!("+{}", self.items.len() - i);
                 Avatar::new(&label)
                     .fallback(&label)
-                    .colors(tokens.border, tokens.ink)
-                    .paint(ui, area);
+                    .colors(tokens.surface, tokens.ink)
             } else {
-                self.items[i].paint(ui, area);
+                self.items[i]
+            };
+            if i > 0 {
+                ui.painter().rect_filled(
+                    area.expand(1.6),
+                    avatar.corner(d, tokens).saturating_add(2),
+                    tokens.background,
+                );
             }
+            avatar.paint(ui, area);
         }
         let names = || {
             self.items

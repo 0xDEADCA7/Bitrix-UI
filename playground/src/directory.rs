@@ -1,6 +1,6 @@
 //! A composed example. Application-specific people and filters live only here.
 use bitrix_ui::*;
-use eframe::egui::{Align2, Color32, Stroke, Ui, pos2, vec2};
+use eframe::egui::{Align2, Stroke, Ui, pos2, vec2};
 use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -71,18 +71,13 @@ impl Directory {
     pub fn show(&mut self, ui: &mut Ui, style: &str, compact: bool, loading: bool) {
         let max = ui.max_rect();
         let narrow = max.width() < 580.0;
-        let x = if narrow { 16.0 } else { 26.0 };
+        let x = if narrow { 16.0 } else { X };
         let w = max.width() - x * 2.0;
         let t = Tokens {
             ink: TEXT,
-            muted: Color32::from_gray(162),
-            surface: Color32::from_gray(27),
-            background: Color32::from_gray(16),
-            border: Color32::from_gray(47),
-            height: 38.0,
-            font_size: 14.0,
             ..Tokens::current(ui)
         };
+        let palette = DetailPalette::current(ui.ctx());
         ui.painter().rect_filled(max, 0, t.background);
         t.scope(ui, |ui| {
             let p = ui.painter().clone();
@@ -98,7 +93,7 @@ impl Directory {
                 .filter(|(_, m)| m.3 == 0)
                 .map(|(i, _)| portrait(i, style))
                 .collect::<Vec<_>>();
-            let stack_width = if narrow { 85.0 } else { 143.0 };
+            let stack_width = if narrow { 80.0 } else { 150.0 };
             ui.place(
                 rect(x + w - stack_width, 17.0, stack_width, 38.0),
                 AvatarGroup::new(&strip)
@@ -239,7 +234,7 @@ impl Directory {
                 let mid = y + row_h / 2.0;
                 let row = rect(x, y, w, row_h);
                 if ui.rect_contains_pointer(row) {
-                    p.rect_filled(row.expand2(vec2(7.0, 0.0)), 8, t.surface);
+                    p.rect_filled(row.expand2(vec2(7.0, 0.0)), t.radius, t.surface);
                 }
                 let detail = if narrow {
                     member.2.to_owned()
@@ -254,13 +249,13 @@ impl Directory {
                 );
                 if !narrow {
                     text(member.2)
-                        .size(13.5)
+                        .size(t.font_size)
                         .color(t.ink)
                         .width(role_w - 4.0)
                         .at(&p, pos2(x + name_w, mid), Align2::LEFT_CENTER);
                 }
                 let (activity, ink) = match member.3 {
-                    0 => ("Online".to_owned(), Presence::Online.color()),
+                    0 => ("Online".to_owned(), palette.presence(Presence::Online, t)),
                     n if n < 60 => (format!("{n}m ago"), t.muted),
                     n if n < 1440 => (format!("{}h ago", n / 60), t.muted),
                     _ => ("1d ago".to_owned(), t.muted),
@@ -268,7 +263,7 @@ impl Directory {
                 if member.3 == 0 {
                     p.circle_filled(pos2(active_x + 4.0, mid), 3.3, ink);
                 }
-                text(&activity).size(13.0).color(ink).at(
+                text(&activity).size(t.font_size).color(ink).at(
                     &p,
                     pos2(active_x + if member.3 == 0 { 14.0 } else { 0.0 }, mid),
                     Align2::LEFT_CENTER,
@@ -278,7 +273,7 @@ impl Directory {
                 if ui
                     .place(
                         rect(x + w - 34.0, mid - 17.0, 34.0, 34.0),
-                        Favorite::new(id, &label, &mut star).color(Color32::from_rgb(255, 201, 97)),
+                        Favorite::new(id, &label, &mut star),
                     )
                     .changed()
                 {

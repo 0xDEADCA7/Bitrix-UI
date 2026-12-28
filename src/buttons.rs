@@ -281,6 +281,52 @@ pub fn switch_in(
     resp
 }
 
+// The same compact selector is used by Settings and by layout-aware tabs.
+pub(crate) const SEGMENT_HEIGHT: f32 = 38.0;
+pub(crate) const SEGMENT_INSET: u8 = 3;
+pub(crate) const SEGMENT_RADIUS: u8 = 14;
+pub(crate) const SEGMENT_FONT: f32 = 14.0;
+
+// Keep arrow navigation after a pointer click, without adding a second
+// outline to the light segment. Keyboard navigation always reveals focus.
+pub(crate) fn segment_focus(ui: &Ui, response: &Response, radius: u8) {
+    if !response.has_focus() {
+        return;
+    }
+    let id = response.id.with("pointer-focus");
+    if response.clicked_by(egui::PointerButton::Primary) {
+        ui.data_mut(|d| d.insert_temp(id, true));
+    } else if response.gained_focus()
+        || ui.input(|input| {
+            input
+                .raw
+                .events
+                .iter()
+                .any(|e| matches!(e, egui::Event::Key { pressed: true, .. }))
+        })
+    {
+        ui.data_mut(|d| d.remove::<bool>(id));
+    }
+    if !ui.data(|d| d.get_temp::<bool>(id).unwrap_or_default()) {
+        focus(ui, response, radius);
+    }
+}
+
+pub(crate) fn segment_label(
+    label: &str,
+    size: f32,
+    width: f32,
+    idle: Color32,
+    selected: Color32,
+    proximity: f32,
+) -> crate::Text<'_> {
+    text(label)
+        .size(size)
+        .weight(500.0)
+        .width((width - 6.0).max(0.0))
+        .color(idle.lerp_to_gamma(selected, proximity))
+}
+
 /// Выбор одного из двух. `on` — выбран правый.
 pub fn choice(
     ui: &Ui,
@@ -291,10 +337,11 @@ pub fn choice(
     widths: [f32; 2],
 ) -> bool {
     let theme = Theme::current(ui.ctx());
-    let (w, h) = (widths[0] + widths[1] + 6.0, 38.0);
+    let pad = SEGMENT_INSET as f32;
+    let (w, h) = (widths[0] + widths[1] + pad * 2.0, SEGMENT_HEIGHT);
     let r = Rect::from_min_size(right_center - vec2(w, h / 2.0), vec2(w, h));
-    let left = Rect::from_min_size(r.min + vec2(3.0, 3.0), vec2(widths[0], h - 6.0));
-    let right = Rect::from_min_size(left.right_top(), vec2(widths[1], h - 6.0));
+    let left = Rect::from_min_size(r.min + vec2(pad, pad), vec2(widths[0], h - pad * 2.0));
+    let right = Rect::from_min_size(left.right_top(), vec2(widths[1], h - pad * 2.0));
     let id = ui.make_persistent_id(("choice", title));
     let cells = [left, right]
         .into_iter()
@@ -309,7 +356,7 @@ pub fn choice(
         *on = index == 1;
     }
     let p = ui.painter();
-    p.rect_filled(r, CornerRadius::same(14), theme.raised);
+    p.rect_filled(r, CornerRadius::same(SEGMENT_RADIUS), theme.raised);
     let t = Effects::current(ui.ctx()).toggle.toggle(
         ui.ctx(),
         ui.make_persistent_id(("choice", title)),
@@ -317,7 +364,11 @@ pub fn choice(
         theme.motion.toggle,
     );
     let knob = Rect::from_min_max(left.min.lerp(right.min, t), left.max.lerp(right.max, t));
-    p.rect_filled(knob, CornerRadius::same(11), theme.text);
+    p.rect_filled(
+        knob,
+        CornerRadius::same(SEGMENT_RADIUS - SEGMENT_INSET),
+        theme.text,
+    );
     for (i, (resp, name)) in cells.iter().zip(options).enumerate() {
         let picked = *on == (i == 1);
         let cell = resp.rect;
@@ -328,17 +379,20 @@ pub fn choice(
         } else {
             theme.muted
         };
-        text(name)
-            .size(14.0)
-            .weight(500.0)
-            .width((cell.width() - 6.0).max(0.0))
-            .color(idle.lerp_to_gamma(theme.background, near))
-            .at(p, cell.center(), Align2::CENTER_CENTER);
+        segment_label(
+            name,
+            SEGMENT_FONT,
+            cell.width(),
+            idle,
+            theme.background,
+            near,
+        )
+        .at(p, cell.center(), Align2::CENTER_CENTER);
         // Клавиша Tab может увести за край прокрутки.
         if resp.gained_focus() && !ui.clip_rect().contains_rect(r) {
             ui.scroll_to_rect(r.expand(24.0), None);
         }
-        focus(ui, resp, 11);
+        segment_focus(ui, resp, SEGMENT_RADIUS - SEGMENT_INSET);
     }
     old != *on
 }

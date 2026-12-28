@@ -161,15 +161,7 @@ impl Widget for Pagination<'_> {
                 };
                 self.page.go_to(next, self.total);
             }
-            p.rect_filled(
-                r,
-                t.radius,
-                if enabled {
-                    t.feedback(ui, &item, false)
-                } else {
-                    t.surface
-                },
-            );
+            crate::plate(ui, &item, t.radius, t.surface);
             let k = if i == 0 { -1.0 } else { 1.0 };
             p.line(
                 vec![
@@ -186,7 +178,6 @@ impl Widget for Pagination<'_> {
                     },
                 ),
             );
-            focus(ui, &item, t.radius);
             response = response.union(item.on_hover_text(self.labels[i]));
         }
         let range = self.page.range(self.total);

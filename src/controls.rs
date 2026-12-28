@@ -23,7 +23,7 @@ impl Default for ControlStyle {
             accent: None,
             fill: None,
             ink: None,
-            radius: 10,
+            radius: crate::buttons::SEGMENT_RADIUS,
             size: 15.0,
             gap: 10.0,
             duration: None,
@@ -336,7 +336,7 @@ impl Control {
         response
     }
 
-    /// Animated tab underline with independent identity for every tab.
+    /// Segmented tabs. Use [`crate::Tabs`] for the underline variant.
     pub fn tabs(self, ui: &Ui, labels: &[&str], selected: &mut usize) -> bool {
         crate::widgets::indexed_tabs(
             ui,
@@ -356,9 +356,7 @@ impl Control {
         p.rect_filled(
             r,
             self.style.radius,
-            self.style
-                .fill
-                .unwrap_or(theme.background.lerp_to_gamma(accent, 0.13)),
+            self.style.fill.unwrap_or(theme.raised),
         );
         text(label)
             .weight(600.0)
@@ -382,7 +380,7 @@ impl Control {
             .style
             .easing
             .unwrap_or_else(|| Effects::current(ui.ctx()).progress)
-            .animate(
+            .value(
                 ui.ctx(),
                 self.id(ui, "bar"),
                 fraction(part),

@@ -52,6 +52,21 @@ impl DropdownStyle {
         options: &[&str],
         selected: &mut usize,
     ) -> bool {
+        self.show_with_chevron(ui, key, r, label, options, selected, false)
+    }
+
+    /// Opt in to animating the chevron with the theme's toggle timing.
+    #[allow(clippy::too_many_arguments)]
+    pub fn show_with_chevron(
+        self,
+        ui: &Ui,
+        key: impl std::hash::Hash + std::fmt::Debug,
+        r: Rect,
+        label: &str,
+        options: &[&str],
+        selected: &mut usize,
+        animate: bool,
+    ) -> bool {
         if !r.is_positive() {
             return false;
         }
@@ -75,14 +90,19 @@ impl DropdownStyle {
                 Align2::LEFT_CENTER,
             );
         let c = r.right_center() - vec2(20.0, 0.0);
-        let dy = 2.5
-            - 5.0
+        let dy = if animate {
+            2.5 - 5.0
                 * Effects::current(ui.ctx()).toggle.toggle(
                     ui.ctx(),
                     button.id.with("chevron"),
                     open,
                     theme.motion.toggle,
-                );
+                )
+        } else if open {
+            -2.5
+        } else {
+            2.5
+        };
         ui.painter().line(
             vec![c + vec2(-5.0, -dy), c + vec2(0.0, dy), c + vec2(5.0, -dy)],
             Stroke::new(1.7, theme.text),

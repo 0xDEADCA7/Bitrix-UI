@@ -124,7 +124,6 @@ impl Widget for Search<'_> {
         let id = ui.make_persistent_id(("search", self.key));
         let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
         p.rect_filled(r, t.radius, t.surface);
-        p.rect_stroke(r, t.radius, Stroke::new(1.0, t.border), StrokeKind::Inside);
         let side = r.height().min(r.width() * 0.32);
         let center = r.left_center() + vec2(side * 0.49, -1.0);
         let scale = (side / 40.0).min(1.2);
@@ -256,40 +255,28 @@ impl Widget for Chip<'_> {
         response
             .widget_info(|| WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), on, self.label));
         let p = ui.painter().with_clip_rect(area.intersect(ui.clip_rect()));
-        p.rect_filled(area, (h / 2.0) as u8, t.feedback(ui, &response, on));
-        p.rect_stroke(
-            area,
-            (h / 2.0) as u8,
-            Stroke::new(
-                1.0,
-                if on {
-                    t.accent.gamma_multiply(0.52)
-                } else {
-                    t.border
-                },
-            ),
-            StrokeKind::Inside,
-        );
+        let radius = t.radius.saturating_sub(crate::buttons::SEGMENT_INSET);
+        let ink = if on { t.background } else { t.ink };
+        crate::plate(ui, &response, radius, if on { t.accent } else { t.border });
         if on {
             icon(
                 &p,
                 Icon::Check,
                 area.left_center() + vec2(t.gap + 6.0, 0.0),
                 15.0,
-                t.accent,
+                ink,
             );
         }
         text(self.label)
             .size(t.font_size)
-            .weight(550.0)
-            .color(if on { t.accent } else { t.ink })
+            .weight(500.0)
+            .color(ink)
             .width((area.width() - t.gap * 2.0 - if on { 16.0 } else { 0.0 }).max(0.0))
             .at(
                 &p,
                 area.center() + vec2(if on { 8.0 } else { 0.0 }, 0.0),
                 Align2::CENTER_CENTER,
             );
-        focus(ui, &response, h as u8 / 2);
         response
     }
 }
@@ -336,7 +323,11 @@ impl Widget for Favorite<'_> {
             crate::Theme::current(ui.ctx()).motion.toggle,
         );
         let normal = if response.hovered() { t.ink } else { t.muted };
-        let color = normal.lerp_to_gamma(self.color.unwrap_or(t.accent), animated);
+        let color = normal.lerp_to_gamma(
+            self.color
+                .unwrap_or_else(|| super::DetailPalette::current(ui.ctx()).favorite(t)),
+            animated,
+        );
         let radius = side * 0.252 * (1.0 + animated * (1.0 - animated) * 0.48);
         let points = (0..10)
             .map(|i| {

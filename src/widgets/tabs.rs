@@ -1,12 +1,13 @@
 use super::{Tokens, press, reserve};
-use crate::{ControlStyle, Effects, Theme, focus, text};
+use crate::buttons::{SEGMENT_INSET, segment_focus, segment_label};
+use crate::{ControlStyle, Effects, Theme, text};
 use egui::{Align2, Id, Key, Rect, Response, Role, Sense, Stroke, Ui, Widget, WidgetInfo, vec2};
 use std::{fmt::Debug, hash::Hash};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TabVariant {
-    #[default]
     Underline,
+    #[default]
     Segmented,
 }
 
@@ -52,7 +53,7 @@ impl<'a, K> Tabs<'a, K> {
             key: Id::unique(key),
             items,
             selected,
-            variant: TabVariant::Underline,
+            variant: TabVariant::default(),
             manual: false,
             width: None,
         }
@@ -107,7 +108,7 @@ pub(crate) fn indexed_tabs(
     Bar {
         r,
         id,
-        variant: TabVariant::Underline,
+        variant: TabVariant::default(),
         manual: false,
         style,
         enabled,
@@ -142,7 +143,11 @@ impl Bar {
         let fill = style.fill.unwrap_or(tokens.border);
         let segmented = self.variant == TabVariant::Segmented;
         let bounds = if segmented {
-            r.shrink(3.0_f32.min(r.width() * 0.1).min(r.height() * 0.1))
+            r.shrink(
+                (SEGMENT_INSET as f32)
+                    .min(r.width() * 0.1)
+                    .min(r.height() * 0.1),
+            )
         } else {
             r
         };
@@ -220,10 +225,11 @@ impl Bar {
         }
         let p = ui.painter();
         if segmented {
-            p.rect_filled(r, style.radius, style.fill.unwrap_or(tokens.surface));
+            p.rect_filled(r, style.radius, fill);
         } else {
             p.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, fill));
         }
+        let mut indicator = None;
         if let Some(index) = items.iter().position(|item| item.value == *value) {
             let time = Theme::current(ui.ctx()).motion.toggle;
             let duration = if time <= 0.0 {
@@ -234,15 +240,12 @@ impl Bar {
             let offset = style
                 .easing
                 .unwrap_or_else(|| Effects::current(ui.ctx()).toggle)
-                .animate(ui.ctx(), id.with("indicator"), index as f32, duration)
+                .value(ui.ctx(), id.with("indicator"), index as f32, duration)
                 .clamp(0.0, (items.len() - 1) as f32);
             let area = rect(offset);
             if segmented {
-                p.rect_filled(
-                    area,
-                    style.radius.saturating_sub(2),
-                    tokens.border.lerp_to_gamma(accent, 0.10),
-                );
+                indicator = Some(offset);
+                p.rect_filled(area, style.radius.saturating_sub(SEGMENT_INSET), accent);
             } else {
                 let pad = style.gap.clamp(0.0, w * 0.4);
                 p.rect_filled(
@@ -261,7 +264,7 @@ impl Bar {
             response.widget_info(|| WidgetInfo::selected(Role::Tab, active, selected, item.label));
             let color = if !active {
                 tokens.muted.gamma_multiply(0.55)
-            } else if selected {
+            } else if selected && !segmented {
                 accent
             } else if response.hovered() {
                 ink
@@ -274,17 +277,30 @@ impl Bar {
             } else {
                 std::borrow::Cow::Borrowed(item.label)
             };
-            text(&label)
-                .size(style.size)
-                .weight(if selected { 600.0 } else { 450.0 })
-                .color(color)
-                .width((w - 8.0).max(0.0))
-                .at(
-                    &p.with_clip_rect(area.intersect(ui.clip_rect())),
-                    area.center(),
-                    Align2::CENTER_CENTER,
-                );
-            focus(ui, &response, style.radius);
+            let title = if segmented {
+                let near = indicator.map_or(0.0, |x| (1.0 - (x - i as f32).abs()).max(0.0));
+                segment_label(&label, style.size, w, color, tokens.background, near)
+            } else {
+                text(&label)
+                    .size(style.size)
+                    .weight(if selected { 600.0 } else { 450.0 })
+                    .color(color)
+                    .width((w - 8.0).max(0.0))
+            };
+            title.at(
+                &p.with_clip_rect(area.intersect(ui.clip_rect())),
+                area.center(),
+                Align2::CENTER_CENTER,
+            );
+            segment_focus(
+                ui,
+                &response,
+                if segmented {
+                    style.radius.saturating_sub(SEGMENT_INSET)
+                } else {
+                    style.radius
+                },
+            );
             group = group.union(response);
         }
         group

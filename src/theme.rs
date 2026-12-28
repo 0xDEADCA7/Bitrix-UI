@@ -90,7 +90,7 @@ pub fn transition(
     ease: impl FnOnce(f32) -> f32,
 ) -> f32 {
     let target = if active { 1.0 } else { 0.0 };
-    let t = Easing::Linear.animate(ctx, id, target, seconds);
+    let t = ctx.animate_value_with_time(id, target, seconds.max(0.0));
     ease(t)
 }
 
@@ -169,7 +169,18 @@ impl Easing {
     }
 
     pub(crate) fn toggle(self, ctx: &Context, id: Id, active: bool, seconds: f32) -> f32 {
+        // Preserve the original first frame and reversal speed for the default curve.
+        if self == Self::Linear {
+            return ctx.animate_bool_with_time(id, active, seconds.max(0.0));
+        }
         self.animate(ctx, id, if active { 1.0 } else { 0.0 }, seconds)
+    }
+
+    pub(crate) fn value(self, ctx: &Context, id: Id, target: f32, seconds: f32) -> f32 {
+        if self == Self::Linear {
+            return ctx.animate_value_with_time(id, target, seconds.max(0.0));
+        }
+        self.animate(ctx, id, target, seconds)
     }
 }
 

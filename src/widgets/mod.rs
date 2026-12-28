@@ -12,7 +12,7 @@ pub use table::*;
 pub(crate) use tabs::indexed_tabs;
 pub use tabs::*;
 
-use crate::{ControlStyle, Effects, Theme};
+use crate::{ControlStyle, Theme};
 use egui::{Color32, Id, Rect, Response, Sense, Ui, UiBuilder, UiStackInfo, vec2};
 
 /// Resolved semantic colors and metrics for a subtree of layout-aware widgets.
@@ -40,10 +40,10 @@ impl Tokens {
             surface: t.surface,
             border: t.raised,
             background: t.background,
-            height: 40.0,
+            height: crate::buttons::SEGMENT_HEIGHT,
             gap: 10.0,
-            radius: 10,
-            font_size: 14.0,
+            radius: crate::buttons::SEGMENT_RADIUS,
+            font_size: crate::buttons::SEGMENT_FONT,
         }
     }
 
@@ -71,28 +71,6 @@ impl Tokens {
             accent: Some(self.accent),
             ..Default::default()
         }
-    }
-
-    pub(super) fn feedback(self, ui: &Ui, response: &Response, selected: bool) -> Color32 {
-        let h = Effects::current(ui.ctx()).hover.toggle(
-            ui.ctx(),
-            response.id.with("feedback"),
-            response.enabled() && (response.hovered() || response.has_focus()),
-            Theme::current(ui.ctx()).motion.hover,
-        );
-        let base = if selected {
-            self.surface.lerp_to_gamma(self.accent, 0.12)
-        } else {
-            self.surface
-        };
-        base.lerp_to_gamma(
-            self.accent,
-            if response.is_pointer_button_down_on() {
-                0.21
-            } else {
-                0.08 * h
-            },
-        )
     }
 }
 
