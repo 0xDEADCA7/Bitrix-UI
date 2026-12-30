@@ -205,6 +205,8 @@ impl Control {
             child.disable();
         }
         child.set_clip_rect(r.intersect(ui.clip_rect()));
+        // egui derives the hint from this color, which otherwise follows the system theme.
+        child.visuals_mut().override_text_color = Some(theme.muted);
         let pad = self.style.gap.clamp(0.0, r.width().max(0.0) / 4.0);
         child.painter().rect_filled(
             r,
