@@ -1,6 +1,6 @@
 # Integrating Bitrix UI
 
-[Overview](README.md) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
+[Overview](README.md) · [Design system, in Russian](DESIGN_SYSTEM.md) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
 ## 1. Add the crate
 
@@ -332,6 +332,102 @@ fn files(ui: &mut egui::Ui, files: &[File], order: &mut Sort<u8>, page: &mut Pag
 ```
 
 `Table` and `VirtualList` use fixed row heights and clip each cell. The rendering callback runs for the visible range plus a small buffer. Filtering still scans the source and sorting still compares the matches. For large inputs cache ordered row indices in the host and recompute them when data, filters or sort keys change.
+
+## 12. Replace the system window frame
+
+`WindowFrame` draws the rounded window of Bitrix Shift with its own header and buttons. Moving, resizing and snapping stay with the window manager. It is opt-in and needs three things: the viewport builder, a transparent clear color and one `show` call on the root `Ui`. On Windows also turn off the system shadow, because it is square and shows behind the rounded corners.
+
+```rust
+use bitrix_ui::{FULL, H, W, WindowFrame, app_icon, fonts, text};
+use eframe::egui::{Align2, Ui, ViewportBuilder, Visuals};
+
+struct App;
+
+impl eframe::App for App {
+    fn clear_color(&self, _: &Visuals) -> [f32; 4] { [0.0; 4] }
+    fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        WindowFrame::new("My app").show(ui, |ui| {
+            text("Hello").at(ui.painter(), ui.max_rect().min, Align2::LEFT_TOP);
+        });
+    }
+}
+
+fn run() -> eframe::Result {
+    let window = ViewportBuilder::default()
+        .with_inner_size([W, H])
+        .with_min_inner_size([W, FULL])
+        .with_icon(app_icon(64));
+    let options = eframe::NativeOptions { viewport: WindowFrame::viewport(window), ..Default::default() };
+    eframe::run_native("My app", options, Box::new(|cc| {
+        fonts(&cc.egui_ctx);
+        #[cfg(windows)]
+        if let Some(window) = cc.winit_window() {
+            WindowFrame::remove_shadow(window);
+        }
+        Ok(Box::new(App))
+    }))
+}
+```
+
+Use `.resizable(false)` for a window of a fixed size and `.labels([...])` to translate the buttons. `show_with_header` gives the free part of the header to the app. Put `Tabs` of the `TabVariant::Plain` variant there. In a narrow window they fold into one button with a menu.
+
+## 13. Build a settings screen
+
+`Card` draws the surface and makes the flow widgets inside it one layer lighter, so that they do not merge with it. `Setting` paints a title with an optional note and returns the place for the control. Widgets of the rectangle API need the lighter fill from the host.
+
+```rust
+use bitrix_ui::{Card, DropZone, DropdownStyle, Field, Kind, Setting, TileProgress, Tokens, switch};
+
+fn screen(ui: &mut egui::Ui, language: &mut usize, subtitles: &mut bool, part: Option<f32>) {
+    if ui.add(DropZone::new("files", "Drop a video here").note("or click to choose")).clicked() {
+        // Open the file dialog of the host here.
+    }
+    for file in ui.input(|input| input.raw.dropped_files.clone()) {
+        println!("{}", file.path().display());
+    }
+    Card::new().rows().show(ui, |ui| {
+        let place = Setting::new("Language").control(148.0).show(ui);
+        let style = DropdownStyle { fill: Some(Tokens::current(ui).surface), ..Default::default() };
+        style.show(ui, "language", place, "Language", &["English", "Deutsch"], language);
+
+        let row = Setting::new("Subtitles").note("Saved next to the video");
+        let place = row.control(44.0).show(ui);
+        switch(ui, place.right_center(), subtitles, "Subtitles");
+    });
+    Card::new().show(ui, |ui| {
+        ui.add(TileProgress::new("task", part).label("Translation"));
+        ui.horizontal(|ui| {
+            ui.add(Field::new("stop").fit().button("Stop", Kind::Alt));
+            ui.add(Field::new("folder").fit().button("Open folder", Kind::Alt));
+        });
+    });
+}
+```
+
+`TileProgress` runs a wave while the share is `None`. Files dropped anywhere in the window arrive in the input of egui, `DropZone` only shows that they are welcome.
+
+## 14. Show pictures, sound and data
+
+The host loads pictures and passes them as `SizedTexture`. While one is missing, pass `None`: its place is kept and the picture fades in later. `Menu` attaches to any response and opens on a secondary click or Shift+F10.
+
+```rust
+use bitrix_ui::{Menu, Poster, RateChart, Waveform, WidgetStyle};
+use egui::load::SizedTexture;
+
+fn album(ui: &mut egui::Ui, cover: Option<SizedTexture>, wave: &[f32], at: &mut f32, speed: &[f32]) {
+    let style = WidgetStyle { width: Some(156.0), ..Default::default() };
+    let poster = ui.add(Poster::new("album", "Pacific", cover).badge("New").style(style));
+    if let Some(action) = Menu::new(&["Play", "Open folder"]).show(ui, &poster) {
+        println!("action {action}");
+    }
+    if ui.add(Waveform::new("track", wave, at)).changed() {
+        println!("seek to {at}");
+    }
+    ui.add(RateChart::new("speed", speed).label("Download speed"));
+}
+```
+
+The other widgets of this group follow the same pattern: a stable key, borrowed data and an optional `WidgetStyle`. The [design system](DESIGN_SYSTEM.md) lists every widget with its sizes, states, allowed values and an example, in Russian.
 
 ## PIN input and keypad
 

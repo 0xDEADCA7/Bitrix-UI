@@ -13,7 +13,7 @@
 [![egui 0.38](https://img.shields.io/badge/egui-0.38-444)](https://github.com/emilk/egui)
 [![GPLv3](https://img.shields.io/badge/license-GPLv3-444)](LICENSE)
 
-<a href="https://0xdeadca7.github.io/Bitrix-UI/">Playground</a> &nbsp;·&nbsp; <a href="GUIDE.md">Guide</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architecture</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contributing</a>
+<a href="https://0xdeadca7.github.io/Bitrix-UI/">Playground</a> &nbsp;·&nbsp; <a href="GUIDE.md">Guide</a> &nbsp;·&nbsp; <a href="DESIGN_SYSTEM.md">Design system (Russian)</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architecture</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contributing</a>
 
 <strong>English</strong> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a> &nbsp;·&nbsp; <a href="README.de.md">Deutsch</a>
 
@@ -36,6 +36,26 @@ The local playground opens on a searchable team directory. Try Shift-click sorti
 | Native layout and scoped styling | `Field`, `Tokens::scope` |
 
 <img width="100%" alt="Team directory with mixed avatars, sortable columns and favorites" src="docs/team.png">
+
+## Screens, media and data
+
+These widgets take their place in the egui layout, so a screen is a list of `ui.add` calls. `WindowFrame` replaces the system title bar on Windows and Linux.
+
+<img width="24%" alt="Drop zone, settings and a running task" src="docs/screenshots/new/Form.png">
+<img width="24%" alt="Banner, covers, a list and a menu" src="docs/screenshots/new/Shelf.png">
+<img width="24%" alt="Waveform, spectrum and dials" src="docs/screenshots/new/Signal.png">
+<img width="24%" alt="Steps, a rate chart and a queue" src="docs/screenshots/new/Process.png">
+
+| Area | API |
+| --- | --- |
+| Screen blocks | `Card`, `Setting`, `DropZone`, `Field::fit` |
+| Catalog with pictures | `Poster`, `Banner`, `Filmstrip`, `ListItem`, `Menu` |
+| Sound and data | `Waveform`, `Spectrum`, `LevelMeter`, `ActivityGrid`, `Sparkline`, `RateChart`, `RingProgress`, `AnimatedCounter` |
+| Controls and actions | `Knob`, `RangeSlider`, `HoldButton`, `ReorderList` |
+| Progress and messages | `TileProgress`, `Stepper`, `LoadingCard`, `ToastStack` |
+| Window | `WindowFrame`, `TabVariant::Plain` |
+
+The browser playground does not have them yet. Run `cargo run --example demo` to try them. [Rust examples](GUIDE.md#12-replace-the-system-window-frame) · [Sizes, states and allowed values, in Russian](DESIGN_SYSTEM.md)
 
 ## Extended controls
 

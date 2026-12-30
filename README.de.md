@@ -13,7 +13,7 @@
 [![egui 0.38](https://img.shields.io/badge/egui-0.38-444)](https://github.com/emilk/egui)
 [![GPLv3](https://img.shields.io/badge/license-GPLv3-444)](LICENSE)
 
-<a href="https://0xdeadca7.github.io/Bitrix-UI/">Playground</a> &nbsp;·&nbsp; <a href="GUIDE.md">Anleitung</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architektur</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Mitwirken</a>
+<a href="https://0xdeadca7.github.io/Bitrix-UI/">Playground</a> &nbsp;·&nbsp; <a href="GUIDE.md">Anleitung</a> &nbsp;·&nbsp; <a href="DESIGN_SYSTEM.md">Designsystem (Russisch)</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architektur</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Mitwirken</a>
 
 <a href="README.md">English</a> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a> &nbsp;·&nbsp; <strong>Deutsch</strong>
 
@@ -28,6 +28,26 @@ Bitrix UI ist der Komponentensatz hinter [Bitrix Shift](https://github.com/0xDEA
 Die lokale Vorschau startet mit einem durchsuchbaren Teamverzeichnis. Probieren Sie Avatare, Favoriten, Tabs, mehrstufige Sortierung mit Umschalt-Klick und virtuelle Listen aus. [Rust-Beispiele](GUIDE.md#9-compose-native-egui-widgets) · [Quellcode](playground/src/directory.rs)
 
 <img width="100%" alt="Teamverzeichnis mit Avataren, Sortierung und Favoriten" src="docs/team.png">
+
+## Bildschirme, Medien und Daten
+
+Diese Komponenten belegen ihren Platz im egui-Layout selbst. Ein Bildschirm besteht daher aus `ui.add`-Aufrufen. `WindowFrame` ersetzt die Titelleiste des Systems unter Windows und Linux.
+
+<img width="24%" alt="Ablagefeld, Einstellungen und eine laufende Aufgabe" src="docs/screenshots/new/Form.png">
+<img width="24%" alt="Banner, Cover, Liste und Menü" src="docs/screenshots/new/Shelf.png">
+<img width="24%" alt="Wellenform, Spektrum und Regler" src="docs/screenshots/new/Signal.png">
+<img width="24%" alt="Schritte, Geschwindigkeitsdiagramm und Warteschlange" src="docs/screenshots/new/Process.png">
+
+| Bereich | API |
+| --- | --- |
+| Bildschirmblöcke | `Card`, `Setting`, `DropZone`, `Field::fit` |
+| Katalog mit Bildern | `Poster`, `Banner`, `Filmstrip`, `ListItem`, `Menu` |
+| Ton und Daten | `Waveform`, `Spectrum`, `LevelMeter`, `ActivityGrid`, `Sparkline`, `RateChart`, `RingProgress`, `AnimatedCounter` |
+| Regler und Aktionen | `Knob`, `RangeSlider`, `HoldButton`, `ReorderList` |
+| Fortschritt und Meldungen | `TileProgress`, `Stepper`, `LoadingCard`, `ToastStack` |
+| Fenster | `WindowFrame`, `TabVariant::Plain` |
+
+Im Browser-Playground fehlen sie noch. Mit `cargo run --example demo` können Sie sie ausprobieren. [Rust-Beispiele](GUIDE.md#12-replace-the-system-window-frame) · [Größen, Zustände und zulässige Werte, auf Russisch](DESIGN_SYSTEM.md)
 
 ## Erweiterte Komponenten
 

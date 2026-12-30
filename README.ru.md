@@ -39,6 +39,26 @@ Bitrix UI — набор компонентов, на котором постр�
 
 <img width="100%" alt="Справочник команды с аватарами, сортировкой и избранным" src="docs/team.png">
 
+## Экраны, медиа и данные
+
+Эти компоненты сами занимают место в раскладке egui, поэтому экран собирается из вызовов `ui.add`. `WindowFrame` заменяет системный заголовок окна на Windows и Linux.
+
+<img width="24%" alt="Поле для файлов, настройки и ход задачи" src="docs/screenshots/new/Form.png">
+<img width="24%" alt="Баннер, обложки, список и меню" src="docs/screenshots/new/Shelf.png">
+<img width="24%" alt="Звуковая дорожка, спектр и регуляторы" src="docs/screenshots/new/Signal.png">
+<img width="24%" alt="Шаги, график скорости и очередь" src="docs/screenshots/new/Process.png">
+
+| Задача | API |
+| --- | --- |
+| Блоки экрана | `Card`, `Setting`, `DropZone`, `Field::fit` |
+| Каталог с картинками | `Poster`, `Banner`, `Filmstrip`, `ListItem`, `Menu` |
+| Звук и данные | `Waveform`, `Spectrum`, `LevelMeter`, `ActivityGrid`, `Sparkline`, `RateChart`, `RingProgress`, `AnimatedCounter` |
+| Регуляторы и действия | `Knob`, `RangeSlider`, `HoldButton`, `ReorderList` |
+| Прогресс и сообщения | `TileProgress`, `Stepper`, `LoadingCard`, `ToastStack` |
+| Окно | `WindowFrame`, `TabVariant::Plain` |
+
+В браузерном демо их пока нет. Посмотреть можно командой `cargo run --example demo`. [Примеры на Rust](GUIDE.md#12-replace-the-system-window-frame) · [Размеры, состояния и допустимые значения](DESIGN_SYSTEM.md)
+
 ## Новые возможности
 
 В [локальной галерее](playground/README.md) есть восемь новых компонентов. Это флажок, радиокнопки, вкладки, текстовое поле, ползунок, метка статуса, линейный индикатор прогресса и индикатор ожидания. Каждый интерактивный элемент получает ключ, который можно сохранить при смене языка.
