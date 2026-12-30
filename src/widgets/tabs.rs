@@ -1,6 +1,7 @@
 use super::{Menu, Tokens, press, reserve};
-use crate::buttons::{SEGMENT_INSET, segment_focus, segment_label};
-use crate::{ControlStyle, Effects, Text, Theme, focus, hit, text};
+use crate::input::capture_arrows;
+use crate::paint::{SEGMENT_INSET, chevron, segment_focus, segment_label};
+use crate::{Control, ControlStyle, Effects, Text, Theme, focus, hit, text};
 use egui::{Align2, Id, Key, Rect, Response, Role, Sense, Stroke, Ui, Widget, WidgetInfo, vec2};
 use std::{borrow::Cow, fmt::Debug, hash::Hash};
 
@@ -150,14 +151,12 @@ fn folded<K: Eq + Clone>(ui: &mut Ui, key: Id, items: &[Tab<'_, K>], value: &mut
     let button = hit(ui, ("folded-tabs", key), r, &words, true);
     let title = title.width((r.width() - arrow).max(0.0));
     title.at(ui.painter(), r.left_center(), Align2::LEFT_CENTER);
-    let center = r.right_center() - vec2(ARROW[0], 0.0);
-    let [x, y] = ARROW;
-    ui.painter().line(
-        vec![
-            center + vec2(-x, -y),
-            center + vec2(0.0, y),
-            center + vec2(x, -y),
-        ],
+    let [half, height] = ARROW;
+    chevron(
+        ui.painter(),
+        r.right_center() - vec2(half, 0.0),
+        vec2(0.0, height),
+        vec2(half, 0.0),
         Stroke::new(ARROW_STROKE, tokens.muted),
     );
     focus(ui, &button, PLAIN_RADIUS);
@@ -176,30 +175,24 @@ fn reserve_response(ui: &mut Ui, width: f32, height: f32) -> Response {
     ui.allocate_exact_size(size, Sense::hover()).1
 }
 
-pub(crate) fn indexed_tabs(
-    ui: &Ui,
-    id: Id,
-    r: Rect,
-    labels: &[&str],
-    selected: &mut usize,
-    style: ControlStyle,
-    enabled: bool,
-) -> bool {
-    let items = labels
-        .iter()
-        .enumerate()
-        .map(|(i, &s)| Tab::new(i, s))
-        .collect::<Vec<_>>();
-    Bar {
-        r,
-        id,
-        variant: TabVariant::default(),
-        manual: false,
-        style,
-        enabled,
+impl Control {
+    /// Segmented tabs. Use [`Tabs`] for the underline variant.
+    pub fn tabs(self, ui: &Ui, labels: &[&str], selected: &mut usize) -> bool {
+        let items: Vec<_> = labels
+            .iter()
+            .enumerate()
+            .map(|(i, &s)| Tab::new(i, s))
+            .collect();
+        let bar = Bar {
+            r: self.area,
+            id: self.id(ui, "tabs"),
+            variant: TabVariant::default(),
+            manual: false,
+            style: self.style,
+            enabled: self.enabled,
+        };
+        bar.show(ui, &items, selected).changed()
     }
-    .show(ui, &items, selected)
-    .changed()
 }
 
 struct Bar {
@@ -279,7 +272,7 @@ impl Bar {
                 next = Some(i);
             }
             if active && response.has_focus() {
-                crate::controls::capture_arrows(ui, response.id);
+                capture_arrows(ui, response.id);
                 let target = keyboard_target(ui, items, i);
                 if let Some(j) = target {
                     ui.memory_mut(|m| m.request_focus(id.with(&items[j].value)));

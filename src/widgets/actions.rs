@@ -2,7 +2,7 @@ use super::{
     WidgetStyle, reserve,
     visual::{Skin, drag},
 };
-use crate::{focus, focus_rect, fraction, text};
+use crate::{focus, fraction, paint::focus_rect, text};
 use egui::{
     Align2, CursorIcon, Id, Key, Rect, Response, Role, Sense, Ui, Widget, WidgetInfo, vec2,
 };

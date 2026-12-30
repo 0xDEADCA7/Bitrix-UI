@@ -1,10 +1,64 @@
 use super::{Avatar, Tokens, press, reserve};
-use crate::{Direction, Icon, Page, Sort, Theme, focus, icon, text};
+use crate::paint::{Pulse, SLOW_FRAME, chevron};
+use crate::{Direction, Icon, Page, Sort, focus, icon, text};
 use egui::{
     Align2, Id, Rect, Response, Role, Sense, Stroke, Ui, Widget, WidgetInfo,
     accesskit::SortDirection, vec2,
 };
 use std::{fmt::Debug, hash::Hash};
+
+/// The height of a column header as a part of the token height.
+const HEADER_HEIGHT: f32 = 0.8;
+const HEADER_WEIGHT: f32 = 550.0;
+const HEADER_RADIUS: u8 = 5;
+/// The arrow of a column: half of its size, its line and the distance from the label.
+const SORT_ARROW: [f32; 2] = [3.2, 1.6];
+const SORT_STROKE: f32 = 1.45;
+const SORT_GAP: f32 = 12.0;
+/// Half of the distance between the two arrows of an unsorted column.
+const SORT_SPREAD: f32 = 2.8;
+/// Room of the arrow, and of the arrow with the priority of the column.
+const SORT_ROOM: f32 = 21.0;
+const PRIORITY_ROOM: f32 = 38.0;
+const PRIORITY_SIZE: f32 = 11.0;
+const PRIORITY_GAP: f32 = 8.0;
+/// Captions in rows are a little smaller than the text of the tokens.
+const SMALLER: f32 = 1.0;
+const MIN_FONT: f32 = 10.0;
+
+/// The side of a page button as a part of the token height and, at most, of the width.
+const PAGE_BUTTON: f32 = 0.85;
+const PAGE_BUTTON_SHARE: f32 = 0.32;
+const PAGE_GAP_SHARE: f32 = 0.06;
+const PAGE_ARROW: [f32; 2] = [2.0, 4.0];
+const PAGE_STROKE: f32 = 1.7;
+const DISABLED: f32 = 0.45;
+
+const IDENTITY_HEIGHT: f32 = 56.0;
+/// The side of the portrait as a part of the row, and its limit.
+const PORTRAIT: f32 = 0.7;
+const MAX_PORTRAIT: f32 = 50.0;
+/// A row lower than this many text sizes has room for the name only.
+const TWO_LINES: f32 = 2.6;
+/// Distance of the two lines from the middle of the row in text sizes.
+const NAME_RISE: f32 = 0.68;
+const DETAIL_DROP: f32 = 0.71;
+const DETAIL_SMALLER: f32 = 1.5;
+const MIN_DETAIL: f32 = 9.0;
+
+const EMPTY_HEIGHT: f32 = 152.0;
+const EMPTY_CIRCLE: f32 = 22.0;
+const EMPTY_ICON: f32 = 23.0;
+/// Places of the picture and the two texts relative to the middle.
+const EMPTY_ICON_RISE: f32 = 32.0;
+const EMPTY_TITLE_DROP: f32 = 10.0;
+const EMPTY_DETAIL_DROP: f32 = 26.0;
+const EMPTY_TITLE_LARGER: f32 = 2.0;
+const TITLE_WEIGHT: f32 = 600.0;
+
+/// The middle and the swing of the pulse of a skeleton between surface and border.
+const SKELETON_SHADE: f32 = 0.6;
+const SKELETON_SWING: f32 = 0.38;
 
 /// Shift-click to add a secondary sort. Click a single column three times to clear.
 #[must_use]
@@ -33,7 +87,7 @@ impl<'a, K> SortHeader<'a, K> {
 impl<K: Eq + Hash + Debug + Clone> Widget for SortHeader<'_, K> {
     fn ui(self, ui: &mut Ui) -> Response {
         let t = Tokens::current(ui);
-        let r = reserve(ui, self.width, t.height * 0.8);
+        let r = reserve(ui, self.width, t.height * HEADER_HEIGHT);
         let mut response = press(
             ui,
             ui.make_persistent_id(("sort", self.key, &self.column)),
@@ -65,31 +119,30 @@ impl<K: Eq + Hash + Debug + Clone> Widget for SortHeader<'_, K> {
             t.muted
         };
         let multiple = self.order.columns().len() > 1 && state.is_some();
-        let size = (t.font_size - 1.0).max(10.0);
+        let size = (t.font_size - SMALLER).max(MIN_FONT);
         let label = text(self.label)
             .size(size)
-            .weight(550.0)
-            .width((r.width() - if multiple { 38.0 } else { 21.0 }).max(0.0))
+            .weight(HEADER_WEIGHT)
+            .width((r.width() - if multiple { PRIORITY_ROOM } else { SORT_ROOM }).max(0.0))
             .color(color)
             .at(&p, r.left_center(), Align2::LEFT_CENTER);
-        let anchor = label.right_center() + vec2(12.0, 0.0);
+        let anchor = label.right_center() + vec2(SORT_GAP, 0.0);
         let arrow = |sign: f32, offset: f32| {
-            let c = anchor + vec2(0.0, offset);
-            p.line(
-                vec![
-                    c + vec2(-3.2, sign * 1.6),
-                    c + vec2(0.0, -sign * 1.6),
-                    c + vec2(3.2, sign * 1.6),
-                ],
-                Stroke::new(1.45, color),
+            let [half, height] = SORT_ARROW;
+            chevron(
+                &p,
+                anchor + vec2(0.0, offset),
+                vec2(0.0, -sign * height),
+                vec2(half, 0.0),
+                Stroke::new(SORT_STROKE, color),
             );
         };
         match state {
             Some(Direction::Ascending) => arrow(1.0, 0.0),
             Some(Direction::Descending) => arrow(-1.0, 0.0),
             None => {
-                arrow(1.0, -2.8);
-                arrow(-1.0, 2.8);
+                arrow(1.0, -SORT_SPREAD);
+                arrow(-1.0, SORT_SPREAD);
             }
         }
         if multiple
@@ -99,13 +152,12 @@ impl<K: Eq + Hash + Debug + Clone> Widget for SortHeader<'_, K> {
                 .iter()
                 .position(|(k, _)| *k == self.column)
         {
-            text(&(n + 1).to_string()).size(11.0).color(color).at(
-                &p,
-                anchor + vec2(8.0, 0.0),
-                Align2::LEFT_CENTER,
-            );
+            text(&(n + 1).to_string())
+                .size(PRIORITY_SIZE)
+                .color(color)
+                .at(&p, anchor + vec2(PRIORITY_GAP, 0.0), Align2::LEFT_CENTER);
         }
-        focus(ui, &response, 5);
+        focus(ui, &response, HEADER_RADIUS);
         response
     }
 }
@@ -141,8 +193,8 @@ impl Widget for Pagination<'_> {
         let old = self.page.index();
         self.page.go_to(old, self.total);
         let mut response = ui.interact(area, id, Sense::hover());
-        let side = (t.height * 0.85).min(area.width() * 0.32);
-        let gap = t.gap.min(area.width() * 0.06);
+        let side = (t.height * PAGE_BUTTON).min(area.width() * PAGE_BUTTON_SHARE);
+        let gap = t.gap.min(area.width() * PAGE_GAP_SHARE);
         for i in 0..2 {
             let c = area.right_center() - vec2(side * 0.5 + (1 - i) as f32 * (side + gap), 0.0);
             let r = Rect::from_center_size(c, vec2(side, side));
@@ -164,21 +216,14 @@ impl Widget for Pagination<'_> {
             }
             crate::plate(ui, &item, t.radius, t.surface);
             let k = if i == 0 { -1.0 } else { 1.0 };
-            p.line(
-                vec![
-                    c + vec2(-k * 2.0, -4.0),
-                    c + vec2(k * 2.0, 0.0),
-                    c + vec2(-k * 2.0, 4.0),
-                ],
-                Stroke::new(
-                    1.7,
-                    if enabled {
-                        t.ink
-                    } else {
-                        t.muted.gamma_multiply(0.45)
-                    },
-                ),
-            );
+            let color = if enabled {
+                t.ink
+            } else {
+                t.muted.gamma_multiply(DISABLED)
+            };
+            let [length, half] = PAGE_ARROW;
+            let stroke = Stroke::new(PAGE_STROKE, color);
+            chevron(&p, c, vec2(k * length, 0.0), vec2(0.0, half), stroke);
             response = response.union(item.on_hover_text(self.labels[i]));
         }
         let range = self.page.range(self.total);
@@ -251,7 +296,7 @@ impl<'a> Identity<'a> {
         Self {
             avatar,
             detail,
-            height: 56.0,
+            height: IDENTITY_HEIGHT,
         }
     }
     pub fn height(mut self, height: f32) -> Self {
@@ -265,30 +310,30 @@ impl Widget for Identity<'_> {
         let area = reserve(ui, None, self.height);
         let response = ui.interact(area, ui.auto_id_with("identity"), Sense::hover());
         let p = ui.painter().with_clip_rect(area.intersect(ui.clip_rect()));
-        let d = (self.height * 0.7).min(area.width()).min(50.0);
+        let d = (self.height * PORTRAIT).min(area.width()).min(MAX_PORTRAIT);
         let avatar = Rect::from_center_size(area.left_center() + vec2(d / 2.0, 0.0), vec2(d, d));
         self.avatar.paint(ui, avatar);
         let width = (area.width() - d - t.gap).max(0.0);
         let anchor = avatar.right_center() + vec2(t.gap, 0.0);
-        let two = !self.detail.is_empty() && self.height >= 2.6 * t.font_size;
+        let two = !self.detail.is_empty() && self.height >= TWO_LINES * t.font_size;
         text(self.avatar.name())
             .size(t.font_size)
-            .weight(600.0)
+            .weight(TITLE_WEIGHT)
             .color(t.ink)
             .width(width)
             .at(
                 &p,
-                anchor - vec2(0.0, if two { t.font_size * 0.68 } else { 0.0 }),
+                anchor - vec2(0.0, if two { t.font_size * NAME_RISE } else { 0.0 }),
                 Align2::LEFT_CENTER,
             );
         if two {
             text(self.detail)
-                .size((t.font_size - 1.5).max(9.0))
+                .size((t.font_size - DETAIL_SMALLER).max(MIN_DETAIL))
                 .color(t.muted)
                 .width(width)
                 .at(
                     &p,
-                    anchor + vec2(0.0, t.font_size * 0.71),
+                    anchor + vec2(0.0, t.font_size * DETAIL_DROP),
                     Align2::LEFT_CENTER,
                 );
         }
@@ -316,7 +361,7 @@ impl<'a> EmptyState<'a> {
             title,
             detail,
             symbol: Icon::Folder,
-            height: 152.0,
+            height: EMPTY_HEIGHT,
         }
     }
     pub fn icon(mut self, symbol: Icon) -> Self {
@@ -334,21 +379,29 @@ impl Widget for EmptyState<'_> {
         let r = reserve(ui, None, self.height);
         let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
         let center = r.center();
-        let at = center - vec2(0.0, 32.0);
-        p.circle_filled(at, 22.0, t.surface);
-        icon(&p, self.symbol, at, 23.0, t.accent);
+        let at = center - vec2(0.0, EMPTY_ICON_RISE);
+        p.circle_filled(at, EMPTY_CIRCLE, t.surface);
+        icon(&p, self.symbol, at, EMPTY_ICON, t.accent);
         text(self.title)
-            .size(t.font_size + 2.0)
-            .weight(600.0)
+            .size(t.font_size + EMPTY_TITLE_LARGER)
+            .weight(TITLE_WEIGHT)
             .color(t.ink)
             .width(r.width())
-            .at(&p, center + vec2(0.0, 10.0), Align2::CENTER_CENTER);
+            .at(
+                &p,
+                center + vec2(0.0, EMPTY_TITLE_DROP),
+                Align2::CENTER_CENTER,
+            );
         text(self.detail)
-            .size(t.font_size - 1.0)
+            .size(t.font_size - SMALLER)
             .color(t.muted)
             .width(r.width())
             .rows(2)
-            .at(&p, center + vec2(0.0, 26.0), Align2::CENTER_TOP);
+            .at(
+                &p,
+                center + vec2(0.0, EMPTY_DETAIL_DROP),
+                Align2::CENTER_TOP,
+            );
         let response = ui.interact(r, ui.auto_id_with("empty"), Sense::hover());
         response.widget_info(|| {
             WidgetInfo::labeled(
@@ -390,15 +443,9 @@ impl Widget for Skeleton {
         let r = reserve(ui, self.width, self.height);
         if ui.is_rect_visible(r) {
             let t = Tokens::current(ui);
-            let speed = Theme::current(ui.ctx()).motion.pulse;
-            let depth = crate::fraction(crate::Effects::current(ui.ctx()).pulse_depth);
-            let strength = if depth > 0.0 && speed.is_finite() && speed != 0.0 {
-                ui.ctx()
-                    .request_repaint_after(std::time::Duration::from_millis(32));
-                0.6 + 0.38 * depth * ui.input(|i| (i.time * speed).sin() as f32)
-            } else {
-                0.6
-            };
+            let swing = Pulse::visible(ui)
+                .map_or(0.0, |pulse| pulse.depth * pulse.angle(ui, SLOW_FRAME).sin());
+            let strength = SKELETON_SHADE + SKELETON_SWING * swing;
             ui.painter().rect_filled(
                 r,
                 self.radius.unwrap_or(t.radius),

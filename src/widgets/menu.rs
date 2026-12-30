@@ -1,5 +1,7 @@
-use crate::{DropdownStyle, Theme, hit, text};
-use egui::{Align2, Frame, Key, Modifiers, Popup, Response, Sense, Ui, vec2};
+use crate::{DropdownStyle, Tokens, dropdown::POPUP_PADDING, hit};
+use egui::{Key, Modifiers, Popup, Response, Sense, Ui, vec2};
+
+const WIDTH: f32 = 220.0;
 
 /// Actions of one record. Opens at the pointer on a secondary click or Shift+F10.
 ///
@@ -16,7 +18,7 @@ impl<'a> Menu<'a> {
     pub fn new(items: &'a [&'a str]) -> Self {
         Self {
             items,
-            width: 220.0,
+            width: WIDTH,
             on_click: false,
             style: DropdownStyle::default(),
         }
@@ -36,8 +38,6 @@ impl<'a> Menu<'a> {
     }
 
     pub fn show(self, ui: &Ui, owner: &Response) -> Option<usize> {
-        const PADDING: i8 = 5;
-        const TEXT_INDENT: f32 = 11.0;
         let shortcut = owner.has_focus()
             && ui.input_mut(|input| input.consume_key(Modifiers::SHIFT, Key::F10));
         let id = Popup::default_response_id(owner);
@@ -51,42 +51,24 @@ impl<'a> Menu<'a> {
             (false, true) => Popup::context_menu(owner),
             (false, false) => Popup::context_menu(owner).anchor(owner.rect),
         };
-        let theme = Theme::current(ui.ctx());
-        let frame = Frame::NONE
-            .inner_margin(PADDING)
-            .corner_radius(self.style.popup_radius)
-            .fill(self.style.popup_fill.unwrap_or(theme.raised));
+        let t = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
         let mut chosen = None;
         popup
-            .frame(frame)
+            .frame(self.style.popup_frame(t))
             .width(self.width)
             .gap(self.style.gap)
             .show(|menu| {
                 menu.spacing_mut().item_spacing = vec2(0.0, 0.0);
                 let size = vec2(
-                    self.width - 2.0 * f32::from(PADDING),
+                    self.width - 2.0 * f32::from(POPUP_PADDING),
                     self.style.row_height.max(1.0),
                 );
                 for (index, name) in self.items.iter().enumerate() {
                     let (area, _) = menu.allocate_exact_size(size, Sense::hover());
                     let item = hit(menu, (owner.id, index), area, name, true);
                     // egui itself moves the focus between rows with the arrows.
-                    let fill = if item.hovered() || item.has_focus() {
-                        theme.surface
-                    } else {
-                        theme.raised
-                    };
-                    menu.painter()
-                        .rect_filled(area, self.style.item_radius, fill);
-                    text(name)
-                        .size(self.style.size)
-                        .weight(500.0)
-                        .width((size.x - 2.0 * TEXT_INDENT).max(0.0))
-                        .at(
-                            menu.painter(),
-                            area.left_center() + vec2(TEXT_INDENT, 0.0),
-                            Align2::LEFT_CENTER,
-                        );
+                    let is_lit = item.hovered() || item.has_focus();
+                    self.style.paint_row(menu, t, area, name, is_lit, 0.0);
                     if item.clicked() {
                         chosen = Some(index);
                         menu.close();

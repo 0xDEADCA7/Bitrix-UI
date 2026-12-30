@@ -1,4 +1,5 @@
 use super::{Tokens, press, reserve};
+use crate::paint::SEGMENT_INSET;
 use crate::{ButtonStyle, Control, ControlStyle, Icon, Kind, button_with_id, focus, icon, text};
 use egui::{Align2, Id, Key, Response, Role, Stroke, StrokeKind, Ui, Widget, WidgetInfo, vec2};
 use std::{fmt::Debug, hash::Hash, ops::RangeInclusive};
@@ -6,6 +7,36 @@ use std::{fmt::Debug, hash::Hash, ops::RangeInclusive};
 const BUTTON_WEIGHT: f32 = 600.0;
 /// Space on each side of the label of a button that fits its words.
 const BUTTON_PADDING: f32 = 16.0;
+
+/// The square at each side of a search, limited to a part of its width.
+const SEARCH_SIDE_SHARE: f32 = 0.32;
+/// The lens is drawn for a square of this side and grows with it up to the limit.
+const LENS_GRID: f32 = 40.0;
+const LENS_MAX_SCALE: f32 = 1.2;
+const LENS_CENTER: f32 = 0.49;
+const LENS_RADIUS: f32 = 6.0;
+const LENS_HANDLE: [f32; 2] = [4.5, 9.0];
+const LENS_STROKE: f32 = 1.65;
+/// How far the text moves into the square of the lens.
+const SEARCH_OVERLAP: f32 = 0.07;
+const CLEAR_ICON: f32 = 22.0;
+const SEARCH_OUTLINE: f32 = 1.4;
+
+const CHIP_HEIGHT: f32 = 0.8;
+const MIN_CHIP: f32 = 16.0;
+const CHIP_WEIGHT: f32 = 500.0;
+/// Room of the check mark in a chip, its center and size.
+const CHIP_CHECK_ROOM: f32 = 18.0;
+const CHIP_CHECK_CENTER: f32 = 6.0;
+const CHIP_CHECK: f32 = 15.0;
+/// The words of a selected chip give way to the check mark by half of this.
+const CHIP_SHIFT: f32 = 16.0;
+
+/// The outer radius of the star, its inner part and its growth during the change.
+const STAR_RADIUS: f32 = 0.252;
+const STAR_INNER: f32 = 0.51;
+const STAR_GROWTH: f32 = 0.48;
+const STAR_STROKE: f32 = 1.4;
 
 /// Flow layout adapter. It delegates to the same renderers as the rectangle API.
 #[derive(Clone, Copy)]
@@ -151,20 +182,20 @@ impl Widget for Search<'_> {
         let id = ui.make_persistent_id(("search", self.key));
         let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
         p.rect_filled(r, t.radius, t.surface);
-        let side = r.height().min(r.width() * 0.32);
-        let center = r.left_center() + vec2(side * 0.49, -1.0);
-        let scale = (side / 40.0).min(1.2);
-        let stroke = Stroke::new(1.65 * scale, t.muted);
-        p.circle_stroke(center, 6.0 * scale, stroke);
+        let side = r.height().min(r.width() * SEARCH_SIDE_SHARE);
+        let center = r.left_center() + vec2(side * LENS_CENTER, -1.0);
+        let scale = (side / LENS_GRID).min(LENS_MAX_SCALE);
+        let stroke = Stroke::new(LENS_STROKE * scale, t.muted);
+        p.circle_stroke(center, LENS_RADIUS * scale, stroke);
         p.line_segment(
             [
-                center + vec2(4.5, 4.5) * scale,
-                center + vec2(9.0, 9.0) * scale,
+                center + egui::Vec2::splat(LENS_HANDLE[0]) * scale,
+                center + egui::Vec2::splat(LENS_HANDLE[1]) * scale,
             ],
             stroke,
         );
         let mut inner = r.shrink2(vec2(side, 1.0));
-        inner.min.x -= side * 0.07;
+        inner.min.x -= side * SEARCH_OVERLAP;
         let editor = egui::TextEdit::singleline(self.value)
             .id(id)
             .font(egui::FontId::new(
@@ -208,7 +239,7 @@ impl Widget for Search<'_> {
                 &p,
                 Icon::Close,
                 button.rect.center(),
-                side.min(22.0),
+                side.min(CLEAR_ICON),
                 if button.hovered() || button.has_focus() {
                     t.accent
                 } else {
@@ -227,7 +258,12 @@ impl Widget for Search<'_> {
             result.mark_changed();
         }
         if result.has_focus() {
-            p.rect_stroke(r, t.radius, Stroke::new(1.4, t.accent), StrokeKind::Inside);
+            p.rect_stroke(
+                r,
+                t.radius,
+                Stroke::new(SEARCH_OUTLINE, t.accent),
+                StrokeKind::Inside,
+            );
         }
         result.rect = r;
         result
@@ -259,7 +295,7 @@ impl<'a> Chip<'a> {
 impl Widget for Chip<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let t = Tokens::current(ui);
-        let h = (t.height * 0.8).max(16.0);
+        let h = (t.height * CHIP_HEIGHT).max(MIN_CHIP);
         let width = self.width.unwrap_or_else(|| {
             ui.painter()
                 .layout_no_wrap(
@@ -270,7 +306,7 @@ impl Widget for Chip<'_> {
                 .size()
                 .x
                 + 2.0 * t.gap
-                + 18.0
+                + CHIP_CHECK_ROOM
         });
         let area = reserve(ui, Some(width), h);
         let mut response = press(ui, ui.make_persistent_id(("chip", self.key)), area, true);
@@ -282,26 +318,26 @@ impl Widget for Chip<'_> {
         response
             .widget_info(|| WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), on, self.label));
         let p = ui.painter().with_clip_rect(area.intersect(ui.clip_rect()));
-        let radius = t.radius.saturating_sub(crate::buttons::SEGMENT_INSET);
+        let radius = t.radius.saturating_sub(SEGMENT_INSET);
         let ink = if on { t.background } else { t.ink };
         crate::plate(ui, &response, radius, if on { t.accent } else { t.border });
         if on {
             icon(
                 &p,
                 Icon::Check,
-                area.left_center() + vec2(t.gap + 6.0, 0.0),
-                15.0,
+                area.left_center() + vec2(t.gap + CHIP_CHECK_CENTER, 0.0),
+                CHIP_CHECK,
                 ink,
             );
         }
         text(self.label)
             .size(t.font_size)
-            .weight(500.0)
+            .weight(CHIP_WEIGHT)
             .color(ink)
-            .width((area.width() - t.gap * 2.0 - if on { 16.0 } else { 0.0 }).max(0.0))
+            .width((area.width() - t.gap * 2.0 - if on { CHIP_SHIFT } else { 0.0 }).max(0.0))
             .at(
                 &p,
-                area.center() + vec2(if on { 8.0 } else { 0.0 }, 0.0),
+                area.center() + vec2(if on { CHIP_SHIFT / 2.0 } else { 0.0 }, 0.0),
                 Align2::CENTER_CENTER,
             );
         response
@@ -355,12 +391,12 @@ impl Widget for Favorite<'_> {
                 .unwrap_or_else(|| super::DetailPalette::current(ui.ctx()).favorite(t)),
             animated,
         );
-        let radius = side * 0.252 * (1.0 + animated * (1.0 - animated) * 0.48);
+        let radius = side * STAR_RADIUS * (1.0 + animated * (1.0 - animated) * STAR_GROWTH);
         let points = (0..10)
             .map(|i| {
                 let angle = std::f32::consts::PI * (i as f32 / 5.0 - 0.5);
                 r.center()
-                    + egui::Vec2::angled(angle) * radius * if i % 2 == 0 { 1.0 } else { 0.51 }
+                    + egui::Vec2::angled(angle) * radius * if i % 2 == 0 { 1.0 } else { STAR_INNER }
             })
             .collect::<Vec<_>>();
         let p = ui.painter();
@@ -374,7 +410,10 @@ impl Widget for Favorite<'_> {
             }
             p.add(egui::Shape::mesh(mesh));
         }
-        p.add(egui::Shape::closed_line(points, Stroke::new(1.4, color)));
+        p.add(egui::Shape::closed_line(
+            points,
+            Stroke::new(STAR_STROKE, color),
+        ));
         focus(ui, &response, t.radius);
         response.on_hover_text(self.name)
     }

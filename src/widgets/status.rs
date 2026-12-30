@@ -2,7 +2,8 @@ use super::{
     WidgetStyle,
     visual::{reading, track},
 };
-use crate::{Icon, Theme, fraction, icon, text, theme::duration};
+use crate::paint::{FRAME, Pulse, SLOW_FRAME};
+use crate::{Icon, fraction, icon, text, theme::duration};
 use egui::{
     Align2, Color32, Id, Mesh, Rect, Response, Role, Sense, Stroke, Ui, Widget, WidgetInfo, pos2,
     vec2,
@@ -52,13 +53,11 @@ impl Widget for LoadingCard {
             return r;
         }
         let period = duration(s.m.shimmer, self.style.duration);
-        let speed = Theme::current(ui.ctx()).motion.pulse;
-        let depth = fraction(crate::Effects::current(ui.ctx()).pulse_depth);
-        let animate =
-            speed.is_finite() && speed != 0. && period.is_finite() && period > 0. && depth > 0.;
+        let pulse = Pulse::visible(ui).filter(|_| period.is_finite() && period > 0.);
+        let depth = pulse.map_or(0., |pulse| pulse.depth);
         let band = area.width() * s.m.shimmer_width;
-        let center = if animate {
-            ui.ctx().request_repaint();
+        let center = if pulse.is_some() {
+            ui.ctx().request_repaint_after(FRAME);
             let phase = ui.input(|i| (i.time / f64::from(period)).rem_euclid(1.) as f32);
             area.left() - band + (area.width() + band * 2.) * s.ease.sample(phase)
         } else {
@@ -86,7 +85,7 @@ impl Widget for LoadingCard {
                 continue;
             }
             p.rect_filled(shape, s.t.radius, s.t.surface);
-            if animate && band > 0. {
+            if pulse.is_some() && band > 0. {
                 let radius = f32::from(s.t.radius).min(shape.size().min_elem() / 2.);
                 gradient(&mut light, shape, radius, s.m.stroke.max(1.), |x| {
                     let strength = (1. - (x - center).abs() / band).max(0.) * depth;
@@ -257,8 +256,6 @@ impl ToastStack {
 
 /// Phase between neighboring tiles of a running wave, radians.
 const WAVE_STEP: f32 = 0.35;
-/// The wave is slow, so half of the usual frame rate is enough.
-const WAVE_FRAME: Duration = Duration::from_millis(33);
 
 /// A task in one line of tiles. Without a known share a wave runs along them.
 #[must_use]
@@ -313,15 +310,9 @@ impl Widget for TileProgress<'_> {
         let tile = vec2((step - gap).max(0.), area.height());
 
         let part = self.part.map(|part| s.animate(ui, id, part));
+        let pulse = Pulse::visible(ui).filter(|_| part.is_none() && s.seconds > 0.);
+        let phase = pulse.map_or(0., |pulse| pulse.angle(ui, SLOW_FRAME));
         let depth = fraction(crate::Effects::current(ui.ctx()).pulse_depth);
-        let speed = Theme::current(ui.ctx()).motion.pulse;
-        let runs = s.seconds > 0. && speed.is_finite() && speed != 0. && depth > 0.;
-        let phase = if part.is_none() && runs {
-            ui.ctx().request_repaint_after(WAVE_FRAME);
-            (ui.input(|i| i.time) * speed % std::f64::consts::TAU) as f32
-        } else {
-            0.
-        };
         for i in 0..count as usize {
             let place = i as f32;
             let light = match part {

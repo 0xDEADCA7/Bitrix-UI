@@ -1,5 +1,6 @@
 use super::{Tokens, reserve};
-pub(super) use crate::controls::{pointer, reading};
+use crate::input::capture_arrows;
+pub(super) use crate::input::{pointer, reading};
 use crate::{Easing, Effects, Metrics, Theme, fraction, theme::duration};
 use egui::{Color32, Id, Key, Rect, Response, Sense, Stroke, Ui, Vec2, vec2};
 
@@ -112,7 +113,7 @@ pub(super) fn adjust(ui: &Ui, r: &Response, part: f32) -> Option<f32> {
     if !r.has_focus() || !ui.is_enabled() {
         return None;
     }
-    crate::controls::capture_arrows(ui, r.id);
+    capture_arrows(ui, r.id);
     // One percent of the range per arrow press, like Control::slider.
     const STEP: f32 = 0.01;
     ui.input_mut(|i| {

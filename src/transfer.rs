@@ -1,4 +1,6 @@
-use crate::{Effects, FULL, Icon, Theme, Tokens, X, controls::reading, icon, rect, square, text};
+use crate::input::reading;
+use crate::paint::{FRAME, Pulse};
+use crate::{Effects, FULL, Icon, Theme, Tokens, X, icon, rect, square, text};
 use egui::{
     Align2, CornerRadius, Painter, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, vec2,
 };
@@ -111,12 +113,12 @@ pub fn progress_in(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, area: R
     if k <= 0.0 || !ui.is_rect_visible(r) {
         return;
     }
-    let theme = Theme::current(ui.ctx());
+    let tokens = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
     let p = ui.painter();
     let gap = 2.0 * k;
     let part = crate::fraction(part);
     let id = ui.make_persistent_id(("progress", key));
-    let motion = theme.motion.progress;
+    let motion = Theme::current(ui.ctx()).motion.progress;
     let t = Effects::current(ui.ctx())
         .progress
         .value(ui.ctx(), id, part, motion);
@@ -155,9 +157,9 @@ pub fn progress_in(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, area: R
     };
     for &tile in ORDER.iter() {
         let (cell, round) = place(tile);
-        p.rect_filled(cell, round, theme.surface);
+        p.rect_filled(cell, round, tokens.surface);
     }
-    p.galley(origin, digits.clone(), theme.text);
+    p.galley(origin, digits.clone(), tokens.ink);
     // Плитка вырастает из середины, поэтому между процентами тоже видно движение.
     const AT_ONCE: f32 = 3.0;
     let front = t * (ORDER.len() as f32 + AT_ONCE);
@@ -169,7 +171,7 @@ pub fn progress_in(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, area: R
         let (cell, round) = place(tile);
         let size = 0.3 + 0.7 * grown;
         let cell = Rect::from_center_size(cell.center(), cell.size() * size);
-        p.rect_filled(cell, round * size, theme.text);
+        p.rect_filled(cell, round * size, tokens.accent);
         // Вместе с просветом: так тёмные цифры остаются цельными.
         let cover = if grown == 1.0 {
             cell.expand(gap / 2.0)
@@ -178,7 +180,7 @@ pub fn progress_in(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, area: R
         };
         if cover.intersects(ink) {
             p.with_clip_rect(cover.intersect(p.clip_rect()))
-                .galley_with_override_text_color(origin, digits.clone(), theme.background);
+                .galley_with_override_text_color(origin, digits.clone(), tokens.background);
         }
     }
 }
@@ -194,32 +196,25 @@ pub fn waiting_in(ui: &Ui, area: Rect, label: &str) {
         return;
     }
     announce(ui, r, label);
-    let theme = Theme::current(ui.ctx());
+    let tokens = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
     let p = ui.painter();
-    p.rect_filled(r, CornerRadius::same(36) * k, theme.surface);
-    let depth = crate::fraction(Effects::current(ui.ctx()).pulse_depth);
-    let animate = theme.motion.pulse.is_finite() && theme.motion.pulse != 0.0 && depth > 0.0;
-    let t = if animate {
-        (ui.input(|i| i.time) * theme.motion.pulse).sin() as f32 * 0.5 * depth + 0.5
-    } else {
-        0.5
-    };
+    p.rect_filled(r, CornerRadius::same(36) * k, tokens.surface);
+    let t = Pulse::visible(ui).map_or(0.5, |pulse| {
+        pulse.angle(ui, FRAME).sin() * 0.5 * pulse.depth + 0.5
+    });
     let c = r.center() - vec2(0.0, 28.0) * k;
     let side = (84.0 + 20.0 * t) * k;
     p.rect_filled(
         Rect::from_center_size(c, vec2(side, side)),
         CornerRadius::same((22.0 + 20.0 * (1.0 - t)) as u8) * k,
-        theme.text,
+        tokens.accent,
     );
     text(label)
         .size(22.0 * k)
         .weight(600.0)
         .width(340.0 * k)
+        .color(tokens.ink)
         .at(p, c + vec2(0.0, 94.0) * k, Align2::CENTER_CENTER);
-    if animate {
-        ui.ctx()
-            .request_repaint_after(std::time::Duration::from_millis(16));
-    }
 }
 
 pub fn done(ui: &Ui, label: &str) {
@@ -232,21 +227,21 @@ pub fn done_in(ui: &Ui, area: Rect, label: &str) {
         return;
     }
     announce(ui, r, label);
-    let theme = Theme::current(ui.ctx());
+    let tokens = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
     let p = ui.painter();
-    p.rect_filled(r, CornerRadius::same(36) * k, theme.text);
+    p.rect_filled(r, CornerRadius::same(36) * k, tokens.accent);
     icon(
         p,
         Icon::Check,
         r.center() - vec2(0.0, 26.0) * k,
         112.0 * k,
-        theme.background,
+        tokens.background,
     );
     text(label)
         .size(22.0 * k)
         .width(r.width())
         .weight(600.0)
-        .color(theme.background)
+        .color(tokens.background)
         .at(p, r.center() + vec2(0.0, 68.0) * k, Align2::CENTER_CENTER);
 }
 
@@ -260,12 +255,13 @@ pub fn failed_in(ui: &Ui, area: Rect, title: &str, message: &str) {
         return;
     }
     announce(ui, r, &format!("{title} {message}"));
-    let theme = Theme::current(ui.ctx());
+    let tokens = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
     let p = ui.painter();
-    p.rect_filled(r, CornerRadius::same(36) * k, theme.surface);
+    p.rect_filled(r, CornerRadius::same(36) * k, tokens.surface);
     text(title)
         .size(28.0 * k)
         .width(336.0 * k)
+        .color(tokens.ink)
         .weight(600.0)
         .at(
             p,
@@ -274,7 +270,7 @@ pub fn failed_in(ui: &Ui, area: Rect, title: &str, message: &str) {
         );
     text(message)
         .size(15.0 * k)
-        .color(theme.error)
+        .color(Theme::current(ui.ctx()).error)
         .width(336.0 * k)
         .rows(5)
         .at(

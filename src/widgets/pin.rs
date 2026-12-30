@@ -7,6 +7,21 @@ use egui::{
 };
 use std::{fmt::Debug, hash::Hash};
 
+/// Heights of the parts of the screen at the full width of 392.
+const HEADER_HEIGHT: f32 = 99.;
+const CELLS_HEIGHT: f32 = 58.;
+const SPACING: f32 = 80.;
+/// The heading: the left edge, the middles of its two lines, their sizes and weight.
+const HEADER_INDENT: f32 = 4.;
+const TITLE_MIDDLE: f32 = 34.;
+const HINT_MIDDLE: f32 = 63.;
+const TITLE_SIZE: f32 = 28.;
+const TITLE_WEIGHT: f32 = 600.;
+const HINT_SIZE: f32 = 15.;
+const CANCEL_WEIGHT: f32 = 500.;
+/// The longest code that fits as separate cells.
+const MAX_DIGITS: usize = 64;
+
 /// Strings used for drawing and accessibility. No code is included in widget metadata.
 #[derive(Clone, Copy, Debug)]
 pub struct PinLabels<'a> {
@@ -173,8 +188,8 @@ impl<'a> NumericKeypad<'a> {
                 ),
                 Cancel => {
                     text(label)
-                        .size((15. * k).min(h))
-                        .weight(500.)
+                        .size((HINT_SIZE * k).min(h))
+                        .weight(CANCEL_WEIGHT)
                         .color(t.muted)
                         .width(w)
                         .at(ui.painter(), r.center(), Align2::CENTER_CENTER);
@@ -251,7 +266,7 @@ impl<'a> PinInput<'a> {
     }
     pub fn show(self, ui: &mut Ui) -> PinResponse {
         let w = self.width.min(ui.available_width()).max(0.);
-        let area = reserve(ui, Some(w), 58. * scale(w));
+        let area = reserve(ui, Some(w), CELLS_HEIGHT * scale(w));
         self.draw(ui, area, None)
     }
 
@@ -287,7 +302,7 @@ impl<'a> PinInput<'a> {
             || (enabled
                 && (focused || response.lost_focus())
                 && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape)));
-        let count = self.style.count.clamp(1, 64);
+        let count = self.style.count.clamp(1, MAX_DIGITS);
         let mut inserted = false;
         if enabled && !cancelled {
             let old_len = self.value.len();
@@ -371,7 +386,7 @@ impl<'a> PinPad<'a> {
             keypad: NumericKeypad::new(id),
             header: true,
             error: None,
-            spacing: 80.,
+            spacing: SPACING,
         }
     }
     pub fn width(mut self, width: f32) -> Self {
@@ -416,8 +431,8 @@ impl<'a> PinPad<'a> {
     pub fn show(self, ui: &mut Ui) -> PinResponse {
         let w = self.input.width.min(ui.available_width()).max(0.);
         let k = scale(w);
-        let header = if self.header { 99. } else { 0. };
-        let height = header + 58. + self.spacing + self.keypad.style.height();
+        let header = if self.header { HEADER_HEIGHT } else { 0. };
+        let height = header + CELLS_HEIGHT + self.spacing + self.keypad.style.height();
         let area = reserve(ui, Some(w), height * k);
         if self.header && area.is_positive() {
             let labels = self.keypad.labels;
@@ -427,24 +442,24 @@ impl<'a> PinPad<'a> {
                 (_, Some(message)) => (message, Theme::current(ui.ctx()).error),
                 _ => (labels.hint, t.muted),
             };
-            let width = w - 8. * k;
+            let width = w - 2. * HEADER_INDENT * k;
             text(labels.title)
-                .size(28. * k)
-                .weight(600.)
+                .size(TITLE_SIZE * k)
+                .weight(TITLE_WEIGHT)
                 .color(t.ink)
                 .width(width)
                 .at(
                     ui.painter(),
-                    area.min + vec2(4., 34.) * k,
+                    area.min + vec2(HEADER_INDENT, TITLE_MIDDLE) * k,
                     Align2::LEFT_CENTER,
                 );
-            text(hint).size(15. * k).color(color).width(width).at(
+            text(hint).size(HINT_SIZE * k).color(color).width(width).at(
                 ui.painter(),
-                area.min + vec2(4., 63.) * k,
+                area.min + vec2(HEADER_INDENT, HINT_MIDDLE) * k,
                 Align2::LEFT_CENTER,
             );
         }
-        let cells = Rect::from_min_size(area.min + vec2(0., header * k), vec2(w, 58. * k));
+        let cells = Rect::from_min_size(area.min + vec2(0., header * k), vec2(w, CELLS_HEIGHT * k));
         let keys = Rect::from_min_max(cells.left_bottom() + vec2(0., self.spacing * k), area.max);
         let mut out = self.input.draw(ui, cells, Some((&self.keypad, keys)));
         out.response = out.response.with_new_rect(area);

@@ -227,7 +227,7 @@ impl Widget for RangeSlider<'_> {
                 accent,
                 Stroke::new(s.m.stroke, s.t.background),
             );
-            crate::focus_rect(
+            crate::paint::focus_rect(
                 ui,
                 &r,
                 Rect::from_center_size(center, Vec2::splat(size * 2.)),

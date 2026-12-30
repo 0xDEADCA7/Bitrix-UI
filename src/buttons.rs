@@ -1,8 +1,28 @@
-use crate::{ButtonStyle, Effects, Icon, Theme, icon, text};
+use crate::paint::{SEGMENT_INSET, focus, focus_rect, plate, segment_focus, segment_label};
+use crate::tokens::{SEGMENT_FONT, SEGMENT_HEIGHT, SEGMENT_RADIUS, Tokens};
+use crate::{ButtonStyle, Effects, Icon, Theme, icon, input::selection, text};
 use egui::{
-    Align2, Color32, CornerRadius, Pos2, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui,
-    WidgetInfo, vec2,
+    Align2, Color32, CornerRadius, Pos2, Rect, Response, Role, Sense, Ui, WidgetInfo, vec2,
 };
+/// A button higher than this is the action of a screen.
+const LARGE_BUTTON: f32 = 50.0;
+/// Radius and text size of a large and of an ordinary button.
+const LARGE: (u8, f32) = (20, 16.0);
+const ORDINARY: (u8, f32) = (17, 15.0);
+const BUTTON_WEIGHT: f32 = 600.0;
+/// Space for the edges on both sides of a label.
+const BUTTON_MARGIN: f32 = 16.0;
+const ICON_SIZE: f32 = 20.0;
+/// An icon button on the background of the window, and one with its own fill.
+const BARE_ICON_RADIUS: u8 = 12;
+const FILLED_ICON_RADIUS: u8 = 13;
+const ROW_RADIUS: u8 = 20;
+const SWITCH: egui::Vec2 = vec2(44.0, 28.0);
+/// How far the clickable area of a switch goes beyond it.
+const SWITCH_PADDING: f32 = 8.0;
+/// Space kept around a control that scrolls into view with the focus.
+const SCROLL_MARGIN: f32 = 24.0;
+
 pub fn hit(
     ui: &Ui,
     key: impl std::hash::Hash + std::fmt::Debug,
@@ -17,54 +37,6 @@ pub fn hit(
         resp.on_hover_cursor(egui::CursorIcon::PointingHand)
     } else {
         resp
-    }
-}
-
-/// Фон с откликом на наведение, нажатие и фокус с клавиатуры.
-pub fn plate(ui: &Ui, resp: &Response, radius: u8, fill: Color32) {
-    let effects = Effects::current(ui.ctx());
-    let t = effects.hover.toggle(
-        ui.ctx(),
-        resp.id.with("hover"),
-        resp.sense.senses_click() && (resp.hovered() || resp.has_focus()),
-        Theme::current(ui.ctx()).motion.hover,
-    );
-    let light = fill.intensity() > 0.5;
-    let to = if light {
-        Color32::WHITE
-    } else {
-        fill.lerp_to_gamma(Color32::WHITE, crate::fraction(effects.hover_mix))
-    };
-    let mut c = fill.lerp_to_gamma(to, t);
-    if resp.is_pointer_button_down_on() {
-        c = if light {
-            Color32::from_gray(210)
-        } else {
-            fill.lerp_to_gamma(Color32::WHITE, crate::fraction(effects.press_mix))
-        };
-    }
-    ui.painter()
-        .rect_filled(resp.rect, CornerRadius::same(radius), c);
-    focus(ui, resp, radius);
-}
-
-pub fn focus(ui: &Ui, resp: &Response, radius: u8) {
-    focus_rect(ui, resp, resp.rect, radius);
-}
-pub(crate) fn focus_rect(ui: &Ui, resp: &Response, r: Rect, radius: u8) {
-    if resp.has_focus() {
-        let effects = Effects::current(ui.ctx());
-        ui.painter().rect_stroke(
-            r.expand(3.0),
-            CornerRadius::same(radius.saturating_add(3)),
-            Stroke::new(
-                effects.focus_width.clamp(0.0, 12.0),
-                effects
-                    .focus_color
-                    .unwrap_or_else(|| Theme::current(ui.ctx()).text),
-            ),
-            StrokeKind::Middle,
-        );
     }
 }
 
@@ -94,35 +66,32 @@ pub fn button_with_id(
     style: &ButtonStyle,
 ) -> Response {
     let resp = hit(ui, ("btn", key), r, label, kind != Kind::Off);
-    let t = Theme::current(ui.ctx());
+    let theme = Theme::current(ui.ctx());
+    let t = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
     let (base, fill, ink) = match kind {
-        Kind::Main => (&t.primary, t.text, t.background),
-        Kind::Alt => (&t.secondary, t.surface, t.text),
-        Kind::Off => (&t.disabled, t.surface, t.muted),
+        Kind::Main => (&theme.primary, t.accent, t.background),
+        Kind::Alt => (&theme.secondary, t.surface, t.ink),
+        Kind::Off => (&theme.disabled, t.surface, t.muted),
     };
-    let large = r.height() > 50.0;
-    let radius = style
-        .radius
-        .or(base.radius)
-        .unwrap_or(if large { 20 } else { 17 });
+    let (default_radius, size) = if r.height() > LARGE_BUTTON {
+        LARGE
+    } else {
+        ORDINARY
+    };
+    let radius = style.radius.or(base.radius).unwrap_or(default_radius);
     plate(ui, &resp, radius, style.fill.or(base.fill).unwrap_or(fill));
     text(label)
-        .size(
-            style
-                .size
-                .or(base.size)
-                .unwrap_or(if large { 16.0 } else { 15.0 }),
-        )
-        .weight(style.weight.or(base.weight).unwrap_or(600.0))
+        .size(style.size.or(base.size).unwrap_or(size))
+        .weight(style.weight.or(base.weight).unwrap_or(BUTTON_WEIGHT))
         .family(
             style
                 .family
                 .clone()
                 .or_else(|| base.family.clone())
-                .unwrap_or(t.family),
+                .unwrap_or(theme.family),
         )
         .color(style.ink.or(base.ink).unwrap_or(ink))
-        .width((r.width() - 16.0).max(0.0))
+        .width((r.width() - BUTTON_MARGIN).max(0.0))
         .at(ui.painter(), r.center(), Align2::CENTER_CENTER);
     resp
 }
@@ -141,32 +110,32 @@ pub fn icon_button_with_id(
     fill: Color32,
     ink: Color32,
 ) -> Response {
-    let theme = Theme::current(ui.ctx());
+    let tokens = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
     let resp = hit(ui, ("icon", key), r, label, true);
-    if fill == theme.background {
+    if fill == tokens.background {
         let effects = Effects::current(ui.ctx());
         let t = effects.hover.toggle(
             ui.ctx(),
             resp.id.with("hover"),
             resp.hovered(),
-            theme.motion.hover,
+            Theme::current(ui.ctx()).motion.hover,
         );
         ui.painter().rect_filled(
             r,
-            CornerRadius::same(12),
-            theme.background.lerp_to_gamma(theme.raised, t),
+            CornerRadius::same(BARE_ICON_RADIUS),
+            tokens.background.lerp_to_gamma(tokens.border, t),
         );
         icon(
             ui.painter(),
             i,
             r.center(),
-            20.0,
-            ink.lerp_to_gamma(theme.text, t),
+            ICON_SIZE,
+            ink.lerp_to_gamma(tokens.ink, t),
         );
-        focus(ui, &resp, 12);
+        focus(ui, &resp, BARE_ICON_RADIUS);
     } else {
-        plate(ui, &resp, 13, fill);
-        icon(ui.painter(), i, r.center(), 20.0, ink);
+        plate(ui, &resp, FILLED_ICON_RADIUS, fill);
+        icon(ui.painter(), i, r.center(), ICON_SIZE, ink);
     }
     resp.on_hover_text(label)
 }
@@ -193,13 +162,13 @@ pub fn scroll_style(ui: &mut Ui) {
 }
 
 pub fn row(ui: &Ui, r: Rect) {
-    let theme = Theme::current(ui.ctx());
+    let fill = Tokens::from_theme(&crate::Theme::current(ui.ctx())).surface;
     ui.painter()
-        .rect_filled(r, CornerRadius::same(20), theme.surface);
+        .rect_filled(r, CornerRadius::same(ROW_RADIUS), fill);
 }
 
 pub fn switch(ui: &Ui, right_center: Pos2, on: &mut bool, label: &str) -> bool {
-    let r = Rect::from_min_size(right_center - vec2(44.0, 14.0), vec2(44.0, 28.0));
+    let r = Align2::RIGHT_CENTER.anchor_size(right_center, SWITCH);
     switch_in(
         ui,
         label,
@@ -207,7 +176,7 @@ pub fn switch(ui: &Ui, right_center: Pos2, on: &mut bool, label: &str) -> bool {
         on,
         label,
         SwitchStyle {
-            hit_padding: 8.0,
+            hit_padding: SWITCH_PADDING,
             ..Default::default()
         },
     )
@@ -247,7 +216,7 @@ pub fn switch_in(
     label: &str,
     style: SwitchStyle,
 ) -> Response {
-    let theme = Theme::current(ui.ctx());
+    let tokens = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
     let resp = ui.interact(
         r.expand(style.hit_padding.max(0.0)),
         ui.make_persistent_id(("sw", key)),
@@ -259,7 +228,7 @@ pub fn switch_in(
         resp.mark_changed();
     }
     resp.widget_info(|| WidgetInfo::selected(Role::Switch, ui.is_enabled(), *on, label));
-    let seconds = crate::theme::duration(theme.motion.toggle, style.duration);
+    let seconds = crate::theme::duration(Theme::current(ui.ctx()).motion.toggle, style.duration);
     let t = style
         .easing
         .unwrap_or_else(|| Effects::current(ui.ctx()).toggle)
@@ -270,8 +239,8 @@ pub fn switch_in(
         style.radius,
         style
             .inactive
-            .unwrap_or(theme.raised)
-            .lerp_to_gamma(style.active.unwrap_or(theme.text), t),
+            .unwrap_or(tokens.border)
+            .lerp_to_gamma(style.active.unwrap_or(tokens.accent), t),
     );
     let side = r.width().min(r.height()).max(0.0);
     let size = (side - 2.0 * style.padding.max(0.0)).max(0.0);
@@ -280,60 +249,14 @@ pub fn switch_in(
     p.rect_filled(
         knob,
         style.knob_radius,
-        theme.muted.lerp_to_gamma(theme.background, t),
+        tokens.muted.lerp_to_gamma(tokens.background, t),
     );
     // Клавиша Tab может увести за край прокрутки.
     if resp.gained_focus() && !ui.clip_rect().contains_rect(r) {
-        ui.scroll_to_rect(r.expand(24.0), None);
+        ui.scroll_to_rect(r.expand(SCROLL_MARGIN), None);
     }
     focus_rect(ui, &resp, r, style.radius);
     resp
-}
-
-// The same compact selector is used by Settings and by layout-aware tabs.
-pub(crate) const SEGMENT_HEIGHT: f32 = 38.0;
-pub(crate) const SEGMENT_INSET: u8 = 3;
-pub(crate) const SEGMENT_RADIUS: u8 = 14;
-pub(crate) const SEGMENT_FONT: f32 = 14.0;
-
-// Keep arrow navigation after a pointer click, without adding a second
-// outline to the light segment. Keyboard navigation always reveals focus.
-pub(crate) fn segment_focus(ui: &Ui, response: &Response, radius: u8) {
-    if !response.has_focus() {
-        return;
-    }
-    let id = response.id.with("pointer-focus");
-    if response.clicked_by(egui::PointerButton::Primary) {
-        ui.data_mut(|d| d.insert_temp(id, true));
-    } else if response.gained_focus()
-        || ui.input(|input| {
-            input
-                .raw
-                .events
-                .iter()
-                .any(|e| matches!(e, egui::Event::Key { pressed: true, .. }))
-        })
-    {
-        ui.data_mut(|d| d.remove::<bool>(id));
-    }
-    if !ui.data(|d| d.get_temp::<bool>(id).unwrap_or_default()) {
-        focus(ui, response, radius);
-    }
-}
-
-pub(crate) fn segment_label(
-    label: &str,
-    size: f32,
-    width: f32,
-    idle: Color32,
-    selected: Color32,
-    proximity: f32,
-) -> crate::Text<'_> {
-    text(label)
-        .size(size)
-        .weight(500.0)
-        .width((width - 6.0).max(0.0))
-        .color(idle.lerp_to_gamma(selected, proximity))
 }
 
 /// Выбор одного из двух. `on` — выбран правый.
@@ -345,7 +268,7 @@ pub fn choice(
     options: [&str; 2],
     widths: [f32; 2],
 ) -> bool {
-    let theme = Theme::current(ui.ctx());
+    let tokens = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
     let pad = SEGMENT_INSET as f32;
     let (w, h) = (widths[0] + widths[1] + pad * 2.0, SEGMENT_HEIGHT);
     let r = Rect::from_min_size(right_center - vec2(w, h / 2.0), vec2(w, h));
@@ -357,19 +280,22 @@ pub fn choice(
             .on_hover_cursor(egui::CursorIcon::PointingHand)
     });
     let old = *on;
-    if let Some(index) = crate::selection(ui, &cells) {
+    if let Some(index) = selection(ui, &cells) {
         *on = index == 1;
     }
     let p = ui.painter();
-    p.rect_filled(r, CornerRadius::same(SEGMENT_RADIUS), theme.raised);
-    let t = Effects::current(ui.ctx())
-        .toggle
-        .toggle(ui.ctx(), id, *on, theme.motion.toggle);
+    p.rect_filled(r, CornerRadius::same(SEGMENT_RADIUS), tokens.border);
+    let t = Effects::current(ui.ctx()).toggle.toggle(
+        ui.ctx(),
+        id,
+        *on,
+        Theme::current(ui.ctx()).motion.toggle,
+    );
     let knob = Rect::from_min_max(left.min.lerp(right.min, t), left.max.lerp(right.max, t));
     p.rect_filled(
         knob,
         CornerRadius::same(SEGMENT_RADIUS - SEGMENT_INSET),
-        theme.text,
+        tokens.accent,
     );
     for (i, (resp, name)) in cells.iter().zip(options).enumerate() {
         let picked = *on == (i == 1);
@@ -377,22 +303,22 @@ pub fn choice(
         resp.widget_info(|| WidgetInfo::selected(Role::RadioButton, ui.is_enabled(), picked, name));
         let near = if i == 1 { t } else { 1.0 - t };
         let idle = if resp.hovered() {
-            theme.text
+            tokens.ink
         } else {
-            theme.muted
+            tokens.muted
         };
         segment_label(
             name,
             SEGMENT_FONT,
             cell.width(),
             idle,
-            theme.background,
+            tokens.background,
             near,
         )
         .at(p, cell.center(), Align2::CENTER_CENTER);
         // Клавиша Tab может увести за край прокрутки.
         if resp.gained_focus() && !ui.clip_rect().contains_rect(r) {
-            ui.scroll_to_rect(r.expand(24.0), None);
+            ui.scroll_to_rect(r.expand(SCROLL_MARGIN), None);
         }
         segment_focus(ui, resp, SEGMENT_RADIUS - SEGMENT_INSET);
     }

@@ -1,11 +1,45 @@
-use crate::{Easing, Effects, Icon, Theme, focus, fraction, icon, text};
+use crate::input::{capture_arrows, pointer, reading};
+use crate::paint::{FRAME, Pulse, focus, focus_rect};
+use crate::tokens::{SEGMENT_RADIUS, Tokens};
+use crate::{Easing, Effects, Icon, Theme, fraction, icon, text};
 use egui::{
     Align2, Color32, CursorIcon, FontId, Id, Key, Rect, Response, Role, Sense, Stroke, Ui,
     WidgetInfo, pos2, vec2,
 };
 use std::ops::RangeInclusive;
 
-/// Local overrides for a keyed control. Unset colors follow the active theme.
+const LABEL_WEIGHT: f32 = 500.0;
+const BADGE_WEIGHT: f32 = 600.0;
+/// Space kept around a control that scrolls into view with the focus.
+const SCROLL_MARGIN: f32 = 6.0;
+/// The side of a check mark in text sizes. The numbers below are parts of this side.
+const MARK_SIDE: f32 = 1.4;
+const MARK_RADIUS: f32 = 0.32;
+/// How far the mark moves towards the accent under the pointer.
+const MARK_HOVER: f32 = 0.18;
+/// The check mark grows from the first size by the second.
+const CHECK: [f32; 2] = [0.6, 0.32];
+const RADIO_RING: f32 = 0.44;
+const RADIO_DOT: f32 = 0.26;
+const RADIO_STROKE: f32 = 1.8;
+/// The radius of a slider thumb: parts of the height and of the width, and the limit.
+const THUMB_HEIGHT: f32 = 0.32;
+const THUMB_WIDTH: f32 = 0.25;
+const MAX_THUMB: f32 = 12.0;
+/// The thumb at rest is smaller and grows to its full radius under the pointer.
+const THUMB_REST: f32 = 0.82;
+/// The thickness of the slider track in thumb radii.
+const SLIDER_TRACK: f32 = 0.5;
+/// The step of the arrow keys without a step of the application.
+const KEY_STEP: f32 = 0.01;
+/// The spinner: its radius as a part of the side, its line as a part of the radius.
+const SPINNER_RADIUS: f32 = 0.44;
+const SPINNER_STROKE: f32 = 0.2;
+const SPINNER_POINTS: usize = 32;
+/// Radians between two points of the arc.
+const SPINNER_STEP: f32 = 0.09;
+
+/// Local overrides for a keyed control. Unset colors follow the nearest [`Tokens`].
 #[derive(Clone, Copy, Debug)]
 pub struct ControlStyle {
     pub accent: Option<Color32>,
@@ -23,7 +57,7 @@ impl Default for ControlStyle {
             accent: None,
             fill: None,
             ink: None,
-            radius: crate::buttons::SEGMENT_RADIUS,
+            radius: SEGMENT_RADIUS,
             size: 15.0,
             gap: 10.0,
             duration: None,
@@ -36,10 +70,10 @@ impl Default for ControlStyle {
 #[derive(Clone, Copy, Debug)]
 #[must_use]
 pub struct Control {
-    key: Id,
-    area: Rect,
-    style: ControlStyle,
-    enabled: bool,
+    pub(crate) key: Id,
+    pub(crate) area: Rect,
+    pub(crate) style: ControlStyle,
+    pub(crate) enabled: bool,
 }
 
 impl Control {
@@ -60,18 +94,19 @@ impl Control {
         self
     }
 
-    fn id(self, ui: &Ui, kind: &str) -> Id {
+    pub(crate) fn id(self, ui: &Ui, kind: &str) -> Id {
         ui.make_persistent_id(("bitrix", kind, self.key))
     }
     fn duration(self, default: f32) -> f32 {
         crate::theme::duration(default, self.style.duration)
     }
 
-    fn colors(self, ui: &Ui) -> (Theme, Color32, Color32, Color32) {
-        let t = Theme::current(ui.ctx());
-        let mut accent = self.style.accent.unwrap_or(t.text);
-        let mut ink = self.style.ink.unwrap_or(t.text);
-        let fill = self.style.fill.unwrap_or(t.raised);
+    /// Tokens, then accent, ink and fill after the overrides and the disabled state.
+    fn colors(self, ui: &Ui) -> (Tokens, Color32, Color32, Color32) {
+        let t = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
+        let mut accent = self.style.accent.unwrap_or(t.accent);
+        let mut ink = self.style.ink.unwrap_or(t.ink);
+        let fill = self.style.fill.unwrap_or(t.border);
         if !self.enabled || !ui.is_enabled() {
             accent = t.muted;
             ink = t.muted;
@@ -87,7 +122,7 @@ impl Control {
         );
         if self.enabled && ui.is_enabled() {
             if response.gained_focus() && !ui.clip_rect().contains_rect(self.area) {
-                ui.scroll_to_rect(self.area.expand(6.0), None);
+                ui.scroll_to_rect(self.area.expand(SCROLL_MARGIN), None);
             }
             response.on_hover_cursor(CursorIcon::PointingHand)
         } else {
@@ -130,41 +165,41 @@ impl Control {
         response.widget_info(|| {
             WidgetInfo::selected(role, self.enabled && ui.is_enabled(), checked, label)
         });
-        let (theme, accent, ink, fill) = self.colors(ui);
+        let (tokens, accent, ink, fill) = self.colors(ui);
         let fx = Effects::current(ui.ctx());
         let t = self.style.easing.unwrap_or(fx.toggle).toggle(
             ui.ctx(),
             response.id,
             checked,
-            self.duration(theme.motion.toggle),
+            self.duration(Theme::current(ui.ctx()).motion.toggle),
         );
         let h = fx.hover.toggle(
             ui.ctx(),
             response.id.with("hover"),
             self.enabled && response.hovered(),
-            theme.motion.hover,
+            Theme::current(ui.ctx()).motion.hover,
         );
         let r = self.area;
         let side = r
             .width()
             .min(r.height())
-            .min(self.style.size * 1.4)
+            .min(self.style.size * MARK_SIDE)
             .max(0.0);
         let center = r.left_center() + vec2(side * 0.5, 0.0);
         let square = Rect::from_center_size(center, vec2(side, side));
         let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
-        let bg = fill.lerp_to_gamma(accent, 0.18 * h);
+        let bg = fill.lerp_to_gamma(accent, MARK_HOVER * h);
         if radio {
             p.circle_stroke(
                 center,
-                side * 0.44,
-                Stroke::new(1.8, bg.lerp_to_gamma(accent, t)),
+                side * RADIO_RING,
+                Stroke::new(RADIO_STROKE, bg.lerp_to_gamma(accent, t)),
             );
-            p.circle_filled(center, side * 0.26 * t, accent);
+            p.circle_filled(center, side * RADIO_DOT * t, accent);
         } else {
             p.rect_filled(
                 square,
-                self.style.radius.min((side * 0.32) as u8),
+                self.style.radius.min((side * MARK_RADIUS) as u8),
                 bg.lerp_to_gamma(accent, t),
             );
             if t > 0.0 {
@@ -172,8 +207,8 @@ impl Control {
                     &p,
                     Icon::Check,
                     center,
-                    side * (0.6 + 0.32 * t),
-                    theme.background.gamma_multiply(t),
+                    side * (CHECK[0] + CHECK[1] * t),
+                    tokens.background.gamma_multiply(t),
                 );
             }
         }
@@ -181,7 +216,7 @@ impl Control {
         if r.width() > offset {
             text(label)
                 .size(self.style.size)
-                .weight(500.0)
+                .weight(LABEL_WEIGHT)
                 .width(r.width() - offset)
                 .color(ink)
                 .at(&p, r.left_center() + vec2(offset, 0.0), Align2::LEFT_CENTER);
@@ -197,7 +232,7 @@ impl Control {
         value: &mut String,
         password: bool,
     ) -> Response {
-        let (theme, _, ink, _) = self.colors(ui);
+        let (tokens, _, ink, _) = self.colors(ui);
         let r = self.area;
         let id = self.id(ui, "input");
         let mut child = ui.new_child(egui::UiBuilder::new().id_salt(id).max_rect(r));
@@ -206,25 +241,28 @@ impl Control {
         }
         child.set_clip_rect(r.intersect(ui.clip_rect()));
         // egui derives the hint from this color, which otherwise follows the system theme.
-        child.visuals_mut().override_text_color = Some(theme.muted);
+        child.visuals_mut().override_text_color = Some(tokens.muted);
         let pad = self.style.gap.clamp(0.0, r.width().max(0.0) / 4.0);
         child.painter().rect_filled(
             r,
             self.style.radius,
-            self.style.fill.unwrap_or(theme.surface),
+            self.style.fill.unwrap_or(tokens.surface),
         );
         let editor = egui::TextEdit::singleline(value)
             .id(id)
             .password(password)
             .hint_text(hint.to_owned())
-            .font(FontId::new(self.style.size, theme.family))
+            .font(FontId::new(
+                self.style.size,
+                Theme::current(ui.ctx()).family,
+            ))
             .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(pad as i8, 0)))
             .text_color(ink)
             .align(Align2::LEFT_CENTER)
             .desired_width(r.width())
             .min_size(r.size());
         let response = child.add(editor);
-        crate::focus_rect(ui, &response, r, self.style.radius);
+        focus_rect(ui, &response, r, self.style.radius);
         response
     }
 
@@ -245,7 +283,9 @@ impl Control {
             self.enabled(active)
                 .interact(ui, self.id(ui, "slider"), Sense::click_and_drag());
         let r = self.area;
-        let radius = (r.height() * 0.32).min(r.width() * 0.25).clamp(0.0, 12.0);
+        let radius = (r.height() * THUMB_HEIGHT)
+            .min(r.width() * THUMB_WIDTH)
+            .clamp(0.0, MAX_THUMB);
         let x = r.left() + radius..=r.right() - radius;
         let delta = if step.is_finite() && step > 0.0 {
             step / span.abs()
@@ -267,7 +307,7 @@ impl Control {
             if response.has_focus() {
                 capture_arrows(ui, response.id);
                 ui.input_mut(|i| {
-                    let n = if delta > 0.0 { delta } else { 0.01 };
+                    let n = if delta > 0.0 { delta } else { KEY_STEP };
                     let mut pressed = |k| i.consume_key(egui::Modifiers::NONE, k);
                     if pressed(Key::ArrowLeft) {
                         input = Some(t - n);
@@ -293,12 +333,12 @@ impl Control {
             }
         }
         response.widget_info(|| WidgetInfo::slider(active, *value as f64, label));
-        let (theme, accent, _, fill) = self.enabled(active).colors(ui);
+        let (tokens, accent, _, fill) = self.enabled(active).colors(ui);
         let p = ui.painter();
         let center = pos2(egui::lerp(x.clone(), t), r.center().y);
         let track = Rect::from_center_size(
             r.center(),
-            vec2((r.width() - radius * 2.0).max(0.0), radius * 0.5),
+            vec2((r.width() - radius * 2.0).max(0.0), radius * SLIDER_TRACK),
         );
         p.rect_filled(track, self.style.radius, fill);
         p.rect_filled(
@@ -314,42 +354,26 @@ impl Control {
                 ui.ctx(),
                 response.id.with("hover"),
                 active && (response.hovered() || response.dragged()),
-                self.duration(theme.motion.hover),
+                self.duration(Theme::current(ui.ctx()).motion.hover),
             );
-        p.circle_filled(center, radius * (0.82 + hover * 0.18), accent);
-        p.circle_stroke(
-            center,
-            radius * (0.82 + hover * 0.18),
-            Stroke::new(1.0, theme.background),
-        );
+        let thumb = radius * egui::lerp(THUMB_REST..=1.0, hover);
+        p.circle_filled(center, thumb, accent);
+        p.circle_stroke(center, thumb, Stroke::new(1.0, tokens.background));
         focus(ui, &response, self.style.radius);
         response
     }
 
-    /// Segmented tabs. Use [`crate::Tabs`] for the underline variant.
-    pub fn tabs(self, ui: &Ui, labels: &[&str], selected: &mut usize) -> bool {
-        crate::widgets::indexed_tabs(
-            ui,
-            self.id(ui, "tabs"),
-            self.area,
-            labels,
-            selected,
-            self.style,
-            self.enabled,
-        )
-    }
-
     pub fn badge(self, ui: &Ui, label: &str) {
-        let (theme, accent, _, _) = self.colors(ui);
+        let (tokens, accent, _, _) = self.colors(ui);
         let p = ui.painter();
         let r = self.area;
         p.rect_filled(
             r,
             self.style.radius,
-            self.style.fill.unwrap_or(theme.raised),
+            self.style.fill.unwrap_or(tokens.border),
         );
         text(label)
-            .weight(600.0)
+            .weight(BADGE_WEIGHT)
             .size(self.style.size)
             .width((r.width() - self.style.gap * 2.0).max(0.0))
             .color(self.style.ink.unwrap_or(accent))
@@ -361,7 +385,7 @@ impl Control {
     }
 
     pub fn progress_bar(self, ui: &Ui, part: f32) {
-        let (theme, accent, _, fill) = self.colors(ui);
+        let (_, accent, _, fill) = self.colors(ui);
         let r = self.area;
         let id = self.id(ui, "bar");
         let part = fraction(part);
@@ -374,7 +398,12 @@ impl Control {
             .style
             .easing
             .unwrap_or_else(|| Effects::current(ui.ctx()).progress)
-            .value(ui.ctx(), id, part, self.duration(theme.motion.progress));
+            .value(
+                ui.ctx(),
+                id,
+                part,
+                self.duration(Theme::current(ui.ctx()).motion.progress),
+            );
         ui.painter().rect_filled(r, self.style.radius, fill);
         if t > 0.0 {
             ui.painter().rect_filled(
@@ -387,85 +416,32 @@ impl Control {
 
     /// An indeterminate indicator that stops repainting when hidden or motion is off.
     pub fn spinner(self, ui: &Ui) {
-        let (theme, accent, _, fill) = self.colors(ui);
+        let (_, accent, _, fill) = self.colors(ui);
         let r = self.area;
         if !ui.is_rect_visible(r) || !r.is_positive() {
             return;
         }
-        let speed = theme.motion.pulse;
-        let mut angle = 0.0;
-        if speed.is_finite() && speed != 0.0 {
-            angle = (ui.input(|i| i.time) * speed % std::f64::consts::TAU) as f32;
-            ui.ctx()
-                .request_repaint_after(std::time::Duration::from_millis(16));
-        }
-        let radius = r.width().min(r.height()) * 0.44;
-        let stroke = radius * 0.2;
+        let angle = Pulse::current(ui).map_or(0.0, |pulse| pulse.angle(ui, FRAME));
+        let radius = r.width().min(r.height()) * SPINNER_RADIUS;
+        let stroke = radius * SPINNER_STROKE;
         ui.painter()
             .circle_stroke(r.center(), radius, Stroke::new(stroke, fill));
-        let points = (0..=32)
-            .map(|i| r.center() + egui::Vec2::angled(angle + i as f32 * 0.09) * radius)
+        let points = (0..=SPINNER_POINTS)
+            .map(|i| r.center() + egui::Vec2::angled(angle + i as f32 * SPINNER_STEP) * radius)
             .collect();
         ui.painter().line(points, Stroke::new(stroke, accent));
     }
 }
 
-/// Handle activation before painting so only one option appears selected.
-pub(crate) fn selection(ui: &Ui, cells: &[Response]) -> Option<usize> {
-    for (i, cell) in cells.iter().enumerate() {
-        if cell.clicked() {
-            cell.request_focus();
-            return Some(i);
-        }
-        if !cell.has_focus() {
-            continue;
-        }
-        capture_arrows(ui, cell.id);
-        let next = ui.input_mut(|input| {
-            let mut pressed = |key| input.consume_key(egui::Modifiers::NONE, key);
-            let n = cells.len();
-            if pressed(Key::ArrowLeft) {
-                Some((i + n - 1) % n)
-            } else if pressed(Key::ArrowRight) {
-                Some((i + 1) % n)
-            } else if pressed(Key::Home) {
-                Some(0)
-            } else if pressed(Key::End) {
-                Some(n - 1)
-            } else {
-                None
-            }
-        });
-        if let Some(index) = next {
-            cells[index].request_focus();
-            return Some(index);
+impl Tokens {
+    pub fn control_style(self) -> ControlStyle {
+        ControlStyle {
+            size: self.font_size,
+            radius: self.radius,
+            gap: self.gap,
+            ink: Some(self.ink),
+            accent: Some(self.accent),
+            ..Default::default()
         }
     }
-    None
-}
-
-/// Where the primary button holds the widget. Other buttons must not change values.
-pub(crate) fn pointer(ui: &Ui, r: &Response) -> Option<egui::Pos2> {
-    let primary = ui.input(|i| i.pointer.primary_down() || i.pointer.primary_released());
-    r.interact_pointer_pos().filter(|_| primary)
-}
-
-/// What a screen reader announces for a read-only share of a whole.
-pub(crate) fn reading(ui: &Ui, role: Role, part: f32) -> WidgetInfo {
-    WidgetInfo {
-        value: Some(f64::from(part)),
-        ..WidgetInfo::labeled(role, ui.is_enabled(), format!("{:.0}%", part * 100.))
-    }
-}
-
-pub(crate) fn capture_arrows(ui: &Ui, id: Id) {
-    ui.memory_mut(|m| {
-        m.set_focus_lock_filter(
-            id,
-            egui::EventFilter {
-                horizontal_arrows: true,
-                ..Default::default()
-            },
-        )
-    });
 }

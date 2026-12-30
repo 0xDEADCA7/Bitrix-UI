@@ -366,7 +366,7 @@ impl Widget for Filmstrip<'_> {
             response.request_focus();
         }
         if response.has_focus() {
-            crate::controls::capture_arrows(ui, id);
+            crate::input::capture_arrows(ui, id);
             chosen = ui.input_mut(|input| {
                 let mut key = |key| input.consume_key(Modifiers::NONE, key);
                 if key(Key::ArrowLeft) {

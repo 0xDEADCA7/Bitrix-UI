@@ -1,5 +1,24 @@
-use crate::{Effects, Icon, Theme, hit, icon, plate, text};
+use crate::paint::{chevron, plate};
+use crate::{Effects, Icon, Theme, Tokens, hit, icon, text};
 use egui::{Align2, Frame, Key, Popup, Rect, Sense, Stroke, Ui, vec2};
+
+/// Space between the edge of the popup and its rows.
+pub(crate) const POPUP_PADDING: i8 = 5;
+/// Space between the edges of the button and its words and arrow.
+const TEXT_INDENT: f32 = 16.0;
+const ARROW_INDENT: f32 = 20.0;
+const ARROW_ROOM: f32 = 54.0;
+/// Half of the width and of the height of the arrow.
+const ARROW: [f32; 2] = [5.0, 2.5];
+const ARROW_STROKE: f32 = 1.7;
+const ROW_INDENT: f32 = 11.0;
+const CHECK_INDENT: f32 = 15.0;
+const CHECK_SIZE: f32 = 16.0;
+/// Room of the check mark in a row.
+const CHECK_ROOM: f32 = 22.0;
+const WEIGHT: f32 = 500.0;
+/// The largest part of the window height that a popup takes.
+const POPUP_SHARE: f32 = 0.7;
 
 /// A compact single-select menu. Use a stable key and unique option labels.
 /// Returns true when the selected index changes. The caller owns the selection.
@@ -74,7 +93,7 @@ impl DropdownStyle {
         let Some(current) = options.get(*selected) else {
             return false;
         };
-        let theme = Theme::current(ui.ctx());
+        let t = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
         let button = hit(ui, ("dropdown", key), r, label, true);
         ui.ctx().accesskit_node_builder(button.id, |node| {
             node.set_role(egui::accesskit::Role::ComboBox);
@@ -83,41 +102,42 @@ impl DropdownStyle {
         let popup = Popup::from_toggle_button_response(&button);
         let open = popup.is_open();
         let mut next = *selected;
-        plate(ui, &button, self.radius, self.fill.unwrap_or(theme.surface));
+        plate(ui, &button, self.radius, self.fill.unwrap_or(t.surface));
         text(current)
             .size(self.size)
-            .color(theme.text)
-            .weight(500.0)
-            .width((r.width() - 54.0).max(0.0))
+            .color(t.ink)
+            .weight(WEIGHT)
+            .width((r.width() - ARROW_ROOM).max(0.0))
             .at(
                 ui.painter(),
-                r.left_center() + vec2(16.0, 0.0),
+                r.left_center() + vec2(TEXT_INDENT, 0.0),
                 Align2::LEFT_CENTER,
             );
-        let c = r.right_center() - vec2(20.0, 0.0);
+        let [half, height] = ARROW;
         let dy = if animate {
-            2.5 - 5.0
-                * Effects::current(ui.ctx()).toggle.toggle(
-                    ui.ctx(),
-                    button.id.with("chevron"),
-                    open,
-                    theme.motion.toggle,
-                )
+            height
+                - 2.0
+                    * height
+                    * Effects::current(ui.ctx()).toggle.toggle(
+                        ui.ctx(),
+                        button.id.with("chevron"),
+                        open,
+                        Theme::current(ui.ctx()).motion.toggle,
+                    )
         } else if open {
-            -2.5
+            -height
         } else {
-            2.5
+            height
         };
-        ui.painter().line(
-            vec![c + vec2(-5.0, -dy), c + vec2(0.0, dy), c + vec2(5.0, -dy)],
-            Stroke::new(1.7, theme.text),
+        chevron(
+            ui.painter(),
+            r.right_center() - vec2(ARROW_INDENT, 0.0),
+            vec2(0.0, dy),
+            vec2(half, 0.0),
+            Stroke::new(ARROW_STROKE, t.ink),
         );
-        let frame = Frame::NONE
-            .inner_margin(5)
-            .corner_radius(self.popup_radius)
-            .fill(self.popup_fill.unwrap_or(theme.raised));
         popup
-            .frame(frame)
+            .frame(self.popup_frame(t))
             .width(r.width())
             .gap(self.gap)
             .show(|menu| {
@@ -144,10 +164,11 @@ impl DropdownStyle {
                 if down {
                     index = (index + 1) % options.len();
                 }
+                let inner = (r.width() - 2.0 * f32::from(POPUP_PADDING)).max(0.0);
                 let row_height = self.row_height.max(1.0);
                 let rows = self.max_rows.clamp(1, options.len());
-                let max_height =
-                    (row_height * rows as f32).min(menu.ctx().content_rect().height() * 0.7);
+                let max_height = (row_height * rows as f32)
+                    .min(menu.ctx().content_rect().height() * POPUP_SHARE);
                 egui::ScrollArea::vertical()
                     .id_salt(button.id)
                     .max_height(max_height)
@@ -155,10 +176,7 @@ impl DropdownStyle {
                     .show(menu, |menu| {
                         for (i, &name) in options.iter().enumerate() {
                             let (area, _) = menu.allocate_exact_size(
-                                vec2(
-                                    menu.available_width().min((r.width() - 10.0).max(0.0)),
-                                    row_height,
-                                ),
+                                vec2(menu.available_width().min(inner), row_height),
                                 Sense::hover(),
                             );
                             let item = hit(menu, (button.id, i), area, name, true);
@@ -172,27 +190,11 @@ impl DropdownStyle {
                             {
                                 index = i;
                             }
-                            if i == index || item.has_focus() {
-                                menu.painter()
-                                    .rect_filled(area, self.item_radius, theme.surface);
-                            }
-                            text(name)
-                                .size(self.size)
-                                .weight(500.0)
-                                .width((area.width() - 44.0).max(0.0))
-                                .at(
-                                    menu.painter(),
-                                    area.left_center() + vec2(11.0, 0.0),
-                                    Align2::LEFT_CENTER,
-                                );
+                            let is_lit = i == index || item.has_focus();
+                            self.paint_row(menu, t, area, name, is_lit, CHECK_ROOM);
                             if i == *selected {
-                                icon(
-                                    menu.painter(),
-                                    Icon::Check,
-                                    area.right_center() - vec2(15.0, 0.0),
-                                    16.0,
-                                    theme.text,
-                                );
+                                let place = area.right_center() - vec2(CHECK_INDENT, 0.0);
+                                icon(menu.painter(), Icon::Check, place, CHECK_SIZE, t.ink);
                             }
                             if item.clicked() || (accept && i == index && !button.clicked()) {
                                 next = i;
@@ -206,5 +208,38 @@ impl DropdownStyle {
         let changed = next != *selected;
         *selected = next;
         changed
+    }
+
+    /// The popup shared by lists and menus.
+    pub(crate) fn popup_frame(self, t: Tokens) -> Frame {
+        Frame::NONE
+            .inner_margin(POPUP_PADDING)
+            .corner_radius(self.popup_radius)
+            .fill(self.popup_fill.unwrap_or(t.border))
+    }
+
+    /// `reserved` is the room at the right that the words must not enter.
+    pub(crate) fn paint_row(
+        self,
+        ui: &Ui,
+        t: Tokens,
+        area: Rect,
+        name: &str,
+        is_lit: bool,
+        reserved: f32,
+    ) {
+        if is_lit {
+            ui.painter().rect_filled(area, self.item_radius, t.surface);
+        }
+        text(name)
+            .size(self.size)
+            .weight(WEIGHT)
+            .color(t.ink)
+            .width((area.width() - 2.0 * ROW_INDENT - reserved).max(0.0))
+            .at(
+                ui.painter(),
+                area.left_center() + vec2(ROW_INDENT, 0.0),
+                Align2::LEFT_CENTER,
+            );
     }
 }
