@@ -160,6 +160,19 @@ fn corners_are_square_when_the_window_fills_the_screen() {
 }
 
 #[test]
+fn fullscreen_window_does_not_move() {
+    let mut window = Window::new();
+    window.fullscreen = true;
+    window.frame(vec![]);
+    assert!(window.click(200., ROW).is_empty());
+    assert!(window.click(200., ROW).is_empty());
+    window.time += 5.;
+    window.button(200., ROW, true);
+    let drag = window.frame(vec![Event::PointerMoved(pos2(230., 40.))]);
+    assert!(drag.is_empty());
+}
+
+#[test]
 fn fixed_window_has_only_minimize_and_close() {
     use ViewportCommand::*;
     let mut window = Window::new();
