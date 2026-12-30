@@ -1,5 +1,5 @@
 use bitrix_ui::*;
-use egui::{Align2, Ui, vec2};
+use egui::{Align2, ColorImage, Context, Popup, TextureHandle, Ui, load::SizedTexture, vec2};
 use std::time::Duration;
 
 pub const NEW: &[&str] = &[
@@ -8,6 +8,7 @@ pub const NEW: &[&str] = &[
     "LevelMeter",
     "ActivityGrid",
     "Sparkline",
+    "RateChart",
     "RingProgress",
     "AnimatedCounter",
     "Knob",
@@ -17,13 +18,24 @@ pub const NEW: &[&str] = &[
     "LoadingCard",
     "Stepper",
     "ToastStack",
+    "Poster",
+    "Banner",
+    "Filmstrip",
+    "ListItem",
+    "Menu",
 ];
 const WEEK: usize = 7;
 const WEEKS: usize = 26;
 const SAMPLES: usize = 128;
 const BANDS: usize = 36;
+/// The disk writes unpacked data, so it is a little busier than the network.
+const DISK: f32 = 1.4;
 const STEPS: [&str; 3] = ["Выбор", "Передача", "Готово"];
 const HOLD: Duration = Duration::from_secs(1);
+const ALBUMS: [&str; 3] = ["Тихий океан", "Ночной город", "Северный ветер"];
+const ACTIONS: [&str; 3] = ["Слушать", "В избранное", "Открыть папку"];
+const FRAMES: usize = 7;
+const PICTURE: [usize; 2] = [320, 240];
 
 pub struct Gallery {
     progress: f32,
@@ -36,6 +48,11 @@ pub struct Gallery {
     wave: [f32; SAMPLES],
     levels: [f32; BANDS],
     activity: [usize; WEEK * WEEKS],
+    album: usize,
+    frame: usize,
+    picture: Option<TextureHandle>,
+    /// Show the menu at once, for a screenshot.
+    pub open_menu: bool,
 }
 
 impl Default for Gallery {
@@ -60,6 +77,10 @@ impl Default for Gallery {
                 let level = (i * i / 13 + i * 31 + i / 5) % 7;
                 if level > 4 { 0 } else { level }
             }),
+            album: 0,
+            frame: 1,
+            picture: None,
+            open_menu: false,
         };
         gallery.refresh();
         gallery
@@ -71,6 +92,24 @@ impl Gallery {
             let x = i as f32 + self.count as f32;
             self.volume * (0.1 + 0.68 * (x * 0.18).sin().abs() + 0.22 * (x * 3.49).cos().abs())
         });
+    }
+    /// A drawn landscape instead of an album cover.
+    fn picture(&mut self, ctx: &Context) -> Option<SizedTexture> {
+        let texture = self.picture.get_or_insert_with(|| {
+            let [width, height] = PICTURE;
+            let pixels = (0..width * height).map(|i| {
+                let (x, y) = ((i % width) as f32, (i / width) as f32);
+                let hill = |scale: f32, top: f32| y > top + 24. * (x / scale).sin();
+                match (hill(31., 180.), hill(57., 130.)) {
+                    (true, _) => RAISED,
+                    (_, true) => MUTED.lerp_to_gamma(RAISED, 0.5),
+                    _ => MUTED.lerp_to_gamma(TEXT, y / height as f32),
+                }
+            });
+            let image = ColorImage::new(PICTURE, pixels.collect());
+            ctx.load_texture("album", image, Default::default())
+        });
+        Some(SizedTexture::from_handle(texture))
     }
     pub fn component(&mut self, ui: &mut Ui, name: &str) {
         match name {
@@ -88,6 +127,11 @@ impl Gallery {
             }
             "Sparkline" => {
                 ui.add(Sparkline::new(name, &self.levels));
+            }
+            "RateChart" => {
+                let disk = self.levels.map(|level| level * DISK);
+                let chart = RateChart::new(name, &self.levels).line(&disk);
+                ui.add(chart.label("Сеть и диск"));
             }
             "RingProgress" => {
                 ui.add(RingProgress::new(name, self.progress));
@@ -126,6 +170,54 @@ impl Gallery {
                 ui.add(Stepper::new(name, &STEPS, self.step));
             }
             "ToastStack" => self.toasts.show(ui),
+            "Poster" => {
+                let picture = self.picture(ui.ctx());
+                let style = WidgetStyle {
+                    width: Some((FULL - 2. * GAP) / 3.),
+                    ..Default::default()
+                };
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = GAP;
+                    let [ready, loading, empty] = ALBUMS;
+                    ui.add(Poster::new(ready, ready, picture).style(style));
+                    let part = Some(self.progress);
+                    let poster = Poster::new(loading, loading, picture).faded(true);
+                    ui.add(poster.badge("Загрузка").part(part).style(style));
+                    ui.add(Poster::new(empty, empty, None).style(style));
+                });
+            }
+            "Banner" => {
+                let picture = self.picture(ui.ctx());
+                let banner = Banner::new(name, ALBUMS[self.album], picture);
+                ui.add(banner.caption("Альбом, 2026"));
+            }
+            "Filmstrip" => {
+                let pictures = [self.picture(ui.ctx()); FRAMES];
+                ui.add(Filmstrip::new(name, &pictures, &mut self.frame).label("Снимки"));
+            }
+            "ListItem" => {
+                let picture = self.picture(ui.ctx());
+                for (index, album) in ALBUMS.into_iter().enumerate() {
+                    let item = ListItem::new(album, album)
+                        .picture(picture)
+                        .note(["", "62%", ""][index])
+                        .selected(index == self.album)
+                        .faded(index == 1);
+                    if ui.add(item).clicked() {
+                        self.album = index;
+                    }
+                }
+            }
+            "Menu" => {
+                let button = ui.add(Field::new(name).button("Действия", Kind::Alt));
+                if self.open_menu {
+                    Popup::open_id(ui.ctx(), Popup::default_response_id(&button));
+                    ui.add_space(ACTIONS.len() as f32 * DropdownStyle::default().row_height + GAP);
+                }
+                if let Some(action) = Menu::new(&ACTIONS).on_click().show(ui, &button) {
+                    self.toasts.push(ACTIONS[action], Duration::from_secs(3));
+                }
+            }
             _ => unreachable!(),
         }
     }
@@ -170,6 +262,8 @@ impl Gallery {
     }
     pub fn process(&mut self, ui: &mut Ui) {
         self.component(ui, "Stepper");
+        caption(ui, "Нагрузка", "Сеть и диск");
+        self.component(ui, "RateChart");
         caption(ui, "Очередь", "Перетащите строку");
         self.component(ui, "ReorderList");
         self.component(ui, "HoldButton");
@@ -183,9 +277,16 @@ impl Gallery {
         }
         self.component(ui, "ToastStack");
     }
+    pub fn shelf(&mut self, ui: &mut Ui) {
+        for name in ["Banner", "Poster", "ListItem", "Menu", "ToastStack"] {
+            self.component(ui, name);
+        }
+    }
     pub fn grid(&mut self, ui: &mut Ui) {
         caption(ui, "Активность", "26 недель");
         self.component(ui, "ActivityGrid");
+        caption(ui, "Снимки", "Семь кадров");
+        self.component(ui, "Filmstrip");
     }
 }
 

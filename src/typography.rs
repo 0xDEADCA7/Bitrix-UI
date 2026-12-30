@@ -1,6 +1,6 @@
 use crate::{FULL, Theme};
 use egui::{
-    Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect,
+    Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect, Vec2,
     epaint::text::{LayoutJob, TextFormat, TextWrapping, VariationCoords},
     pos2,
 };
@@ -51,6 +51,12 @@ impl Text<'_> {
         self.rows = v;
         self
     }
+    /// The size this text takes once wrapped to `width` and `rows`. Nothing is drawn.
+    pub fn measure(self, p: &Painter) -> Vec2 {
+        let (galley, _) = self.layout(p, Align2::LEFT_TOP, TextLayout::default());
+        galley.size()
+    }
+
     pub fn at(self, p: &Painter, pos: Pos2, align: Align2) -> Rect {
         self.at_with(p, pos, align, TextLayout::default())
     }

@@ -128,8 +128,21 @@ pub fn button_with_id(
 }
 
 pub fn icon_button(ui: &Ui, r: Rect, i: Icon, label: &str, fill: Color32, ink: Color32) -> bool {
+    icon_button_with_id(ui, label, r, i, label, fill, ink).clicked()
+}
+
+/// Returns the whole response, so that a [`Menu`](crate::Menu) can be attached to the button.
+pub fn icon_button_with_id(
+    ui: &Ui,
+    key: impl std::hash::Hash + std::fmt::Debug,
+    r: Rect,
+    i: Icon,
+    label: &str,
+    fill: Color32,
+    ink: Color32,
+) -> Response {
     let theme = Theme::current(ui.ctx());
-    let resp = hit(ui, ("icon", label), r, label, true);
+    let resp = hit(ui, ("icon", key), r, label, true);
     if fill == theme.background {
         let effects = Effects::current(ui.ctx());
         let t = effects.hover.toggle(
@@ -155,7 +168,7 @@ pub fn icon_button(ui: &Ui, r: Rect, i: Icon, label: &str, fill: Color32, ink: C
         plate(ui, &resp, 13, fill);
         icon(ui.painter(), i, r.center(), 20.0, ink);
     }
-    resp.on_hover_text(label).clicked()
+    resp.on_hover_text(label)
 }
 
 /// Тонкая полоса у края, которая видна сразу: понятно, что ниже есть ещё.

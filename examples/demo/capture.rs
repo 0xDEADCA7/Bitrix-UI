@@ -50,7 +50,7 @@ impl eframe::App for Capture {
             return;
         }
         let i = self.index.load(Ordering::Acquire);
-        let pages = ["Signal", "Process", "Catalog"];
+        let pages = ["Signal", "Process", "Catalog", "Shelf"];
         let Some(&name) = legacy::NAMES
             .iter()
             .chain(gallery::NEW)
@@ -79,6 +79,14 @@ impl eframe::App for Capture {
             )));
             let gap = Tokens::current(&child).gap;
             child.spacing_mut().item_spacing = egui::Vec2::splat(gap);
+            self.gallery.open_menu = name == "Menu";
+            // The clock stands still, so an open menu would stay half faded in.
+            let fade = if self.gallery.open_menu {
+                0.
+            } else {
+                egui::Style::default().animation_time
+            };
+            ctx.all_styles_mut(|style| style.animation_time = fade);
             self.gallery.component(&mut child, name);
             child.min_rect().height()
         };

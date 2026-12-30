@@ -206,6 +206,7 @@ fn frozen_gallery_is_idle_and_disabled_input_does_not_mutate() {
         ui.add(AnimatedCounter::new("number", u64::MAX));
         ui.add(ActivityGrid::new("activity", &[], 0, 0));
         ui.add(Sparkline::new("spark", &[f32::NAN]));
+        ui.add(RateChart::new("rate", &[f32::NAN, -1.]).line(&[f32::INFINITY]));
         ui.add(RingProgress::new("ring", 1.3));
         ui.add(RangeSlider::new("range", &mut [0., 1.], 0.0..=1.));
         ui.add(HoldButton::new("hold", "Hold", Duration::ZERO));
@@ -390,4 +391,52 @@ fn activity_accepts_a_shorter_palette_while_fading() {
     draw(1., &[]);
     draw(1.01, &[SURFACE, TEXT]);
     draw(1.02, &[SURFACE, TEXT]);
+}
+
+#[test]
+fn rate_chart_grows_from_the_right_on_one_scale() {
+    const SLOTS: usize = 20;
+    let ctx = Context::default();
+    Theme {
+        motion: Motion::OFF,
+        ..Default::default()
+    }
+    .install(&ctx);
+    let mut area = egui::Rect::NOTHING;
+    let mut output = ctx.run_ui(Default::default(), |ui| {
+        ui.set_max_width(400.);
+        let chart = RateChart::new("rate", &[5., 10.]).line(&[20., 10.]);
+        area = ui.add(chart.slots(SLOTS)).rect;
+    });
+    output.textures_delta.clear();
+    let bars: Vec<_> = output
+        .shapes
+        .iter()
+        .filter_map(|shape| match &shape.shape {
+            egui::Shape::Rect(bar) if area.contains_rect(bar.rect) => Some(bar.rect),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(bars.len(), SLOTS);
+    let empty = bars[0].height();
+    assert!(bars[..SLOTS - 2].iter().all(|bar| bar.height() == empty));
+    let [half, full] = [bars[SLOTS - 2], bars[SLOTS - 1]].map(|bar| bar.height() - empty);
+    assert!((full / half - 2.).abs() < 0.01);
+    // The line is twice as high as the highest bar, so the bars stop halfway.
+    assert!(full < area.height() / 2.);
+}
+
+#[test]
+fn measured_text_takes_the_same_place_when_drawn() {
+    let ctx = Context::default();
+    fonts(&ctx);
+    let words = || text("Длинная подпись в узком столбце").width(120.0).rows(3);
+    let output = paint(&ctx, 0.0, vec![], |ui| {
+        let size = words().measure(ui.painter());
+        let drawn = words().at(ui.painter(), pos2(10.0, 10.0), egui::Align2::LEFT_TOP);
+        assert_eq!(size, drawn.size());
+        assert!(size.y > text("Длинная").measure(ui.painter()).y);
+    });
+    // Замер сам ничего не рисует.
+    assert_eq!(letters(&output).len(), 1);
 }

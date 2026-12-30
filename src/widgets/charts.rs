@@ -4,7 +4,8 @@ use super::{
 };
 use crate::{fraction, text};
 use egui::{
-    Align2, Color32, Id, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Widget, pos2, vec2,
+    Align2, Color32, Id, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Widget, WidgetInfo,
+    pos2, vec2,
 };
 use std::{
     f32::consts::{FRAC_PI_2, TAU},
@@ -213,6 +214,106 @@ impl Widget for Sparkline<'_> {
         ui.painter()
             .line(points, Stroke::new(s.m.stroke, s.t.accent));
         ui.painter().circle_filled(end, s.m.stroke, s.t.accent);
+        r
+    }
+}
+
+/// Two rates over the same recent moments: bars for the main one, a line for the other.
+/// Both share one scale from zero, new values come from the right.
+#[must_use]
+pub struct RateChart<'a> {
+    key: Id,
+    bars: &'a [f32],
+    line: &'a [f32],
+    slots: usize,
+    label: &'a str,
+    style: WidgetStyle,
+}
+impl<'a> RateChart<'a> {
+    const SLOTS: usize = 60;
+
+    pub fn new(key: impl Hash + Debug, bars: &'a [f32]) -> Self {
+        Self {
+            key: Id::unique(key),
+            bars,
+            line: &[],
+            slots: Self::SLOTS,
+            label: "Rate",
+            style: WidgetStyle::default(),
+        }
+    }
+    pub fn line(mut self, line: &'a [f32]) -> Self {
+        self.line = line;
+        self
+    }
+    /// How many moments fit in the chart. A narrow chart shows fewer.
+    pub fn slots(mut self, slots: usize) -> Self {
+        self.slots = slots;
+        self
+    }
+    /// Accessible name, supplied by the host in the interface language.
+    pub fn label(mut self, label: &'a str) -> Self {
+        self.label = label;
+        self
+    }
+    pub fn style(mut self, style: WidgetStyle) -> Self {
+        self.style = style;
+        self
+    }
+}
+impl<'a> Widget for RateChart<'a> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let s = self.style.resolve(ui);
+        let area = s.area(ui, s.m.chart);
+        let id = ui.make_persistent_id(("rate", self.key));
+        let r = ui.interact(area, id, Sense::hover());
+        r.widget_info(|| WidgetInfo::labeled(Role::Image, ui.is_enabled(), self.label));
+        if !ui.is_rect_visible(area) || !area.is_positive() {
+            return r;
+        }
+        let gap = s.m.bar_gap.max(0.);
+        let fit = ((area.width() + gap) / (s.m.bar.max(1.) + gap)) as usize;
+        let slots = self.slots.min(fit).max(1);
+        let stride = (area.width() + gap) / slots as f32;
+        let width = (stride - gap).max(1.);
+
+        let recent = |values: &'a [f32]| &values[values.len().saturating_sub(slots)..];
+        let (bars, line) = (recent(self.bars), recent(self.line));
+        let valid = |v: f32| if v.is_finite() { v.max(0.) } else { 0. };
+        let top = bars
+            .iter()
+            .chain(line)
+            .copied()
+            .map(valid)
+            .fold(0., f32::max);
+        let top = s.animate(ui, id.with("top"), top).max(f32::MIN_POSITIVE);
+
+        // Room for the line and its dot at the very top.
+        let floor = s.m.bar.min(area.height());
+        let room = (area.height() - floor - s.m.stroke).max(0.);
+        let height = |v: f32| floor + fraction(valid(v) / top) * room;
+        let left = |slot: usize| area.left() + slot as f32 * stride;
+        for slot in 0..slots {
+            // Moments before the first value stay as empty marks.
+            let value = (slot + bars.len())
+                .checked_sub(slots)
+                .map(|index| bars[index]);
+            let (h, color) = value.map_or((floor, s.t.border), |v| (height(v), s.t.accent));
+            let corner = pos2(left(slot), area.bottom() - h);
+            let bar = Rect::from_min_size(corner, vec2(width, h));
+            ui.painter().rect_filled(bar, s.m.cell_radius, color);
+        }
+        let first = slots - line.len();
+        let points: Vec<_> = line
+            .iter()
+            .enumerate()
+            .map(|(i, &v)| pos2(left(first + i) + width / 2., area.bottom() - height(v)))
+            .collect();
+        if let Some(&end) = points.last() {
+            let stroke = Stroke::new(s.m.stroke, s.t.muted);
+            ui.painter().line(points, stroke);
+            ui.painter().circle_filled(end, s.m.stroke, s.t.muted);
+        }
         r
     }
 }

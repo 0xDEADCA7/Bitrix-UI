@@ -51,6 +51,11 @@ fn style_tables_match_defaults() {
             shimmer,
             shimmer_width,
             card_height,
+            poster_ratio,
+            poster_radius,
+            banner,
+            banner_radius,
+            frame,
         }),
         defaults!(Motion {
             hover,
@@ -254,6 +259,7 @@ fn every_component_has_a_section() {
         "LevelMeter",
         "ActivityGrid",
         "Sparkline",
+        "RateChart",
         "RingProgress",
         "AnimatedCounter",
         "Knob",
@@ -263,6 +269,11 @@ fn every_component_has_a_section() {
         "LoadingCard",
         "Stepper",
         "ToastStack",
+        "Poster",
+        "Banner",
+        "Filmstrip",
+        "ListItem",
+        "Menu",
     ] {
         assert!(headings.contains(name), "{name}");
     }

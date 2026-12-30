@@ -268,6 +268,13 @@ pub struct Metrics {
     pub shimmer: f32,
     pub shimmer_width: f32,
     pub card_height: f32,
+    /// Width of a cover divided by its height.
+    pub poster_ratio: f32,
+    pub poster_radius: u8,
+    pub banner: f32,
+    pub banner_radius: u8,
+    /// Height of a picture in a `Filmstrip`.
+    pub frame: f32,
 }
 
 impl Default for Metrics {
@@ -289,6 +296,11 @@ impl Default for Metrics {
             shimmer: 1.6,
             shimmer_width: 0.32,
             card_height: 56.,
+            poster_ratio: 0.75,
+            poster_radius: 20,
+            banner: 240.,
+            banner_radius: 28,
+            frame: 64.,
         }
     }
 }
