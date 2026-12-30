@@ -15,6 +15,10 @@ shadcn-egui-core = "0.12"
 shadcn-egui-font-geist = "0.12"
 unicode-segmentation = "1"
 
+# The version of egui-winit. It only gives access to the window that eframe has created.
+[target.'cfg(windows)'.dependencies]
+winit = { version = "0.30", default-features = false }
+
 [dev-dependencies]
 eframe = { version = "=0.38.1", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
 png = "0.18"

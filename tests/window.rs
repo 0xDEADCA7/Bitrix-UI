@@ -10,9 +10,12 @@ struct Window {
     ctx: Context,
     time: f64,
     maximized: bool,
+    fullscreen: bool,
     resizable: bool,
     focused: Option<Id>,
     texts: Vec<f32>,
+    /// Corner radius of the background and the number of outlines.
+    shell: (u8, usize),
 }
 impl Window {
     fn new() -> Self {
@@ -20,9 +23,11 @@ impl Window {
             ctx: Context::default(),
             time: 0.,
             maximized: false,
+            fullscreen: false,
             resizable: true,
             focused: None,
             texts: vec![],
+            shell: (0, 0),
         };
         window.frame(vec![]);
         window
@@ -37,6 +42,7 @@ impl Window {
         };
         let viewport = input.viewports.entry(ViewportId::ROOT).or_default();
         viewport.maximized = Some(self.maximized);
+        viewport.fullscreen = Some(self.fullscreen);
         let resizable = self.resizable;
         let mut output = self.ctx.run_ui(input, |ui| {
             WindowFrame::new("Bitrix")
@@ -53,6 +59,14 @@ impl Window {
                 _ => None,
             })
             .collect();
+        let screen = rect(0., 0., W, H);
+        let shells = output.shapes.iter().filter_map(|s| match &s.shape {
+            Shape::Rect(r) if r.rect == screen => Some(r),
+            _ => None,
+        });
+        let shells: Vec<_> = shells.collect();
+        let outlines = shells.iter().filter(|r| r.stroke.width > 0.).count();
+        self.shell = (shells[0].corner_radius.nw, outlines);
         output.viewport_output[&ViewportId::ROOT].commands.clone()
     }
     fn button(&mut self, x: f32, y: f32, pressed: bool) -> Vec<ViewportCommand> {
@@ -120,12 +134,28 @@ fn every_edge_and_corner_resizes_until_maximized() {
         let mut window = Window::new();
         let commands = window.button(x, y, true);
         assert_eq!(commands, [ViewportCommand::BeginResize(direction)]);
-        for (maximized, resizable) in [(true, true), (false, false)] {
+        let silence: [fn(&mut Window); 3] = [
+            |window| window.maximized = true,
+            |window| window.fullscreen = true,
+            |window| window.resizable = false,
+        ];
+        for change in silence {
             let mut window = Window::new();
-            (window.maximized, window.resizable) = (maximized, resizable);
+            change(&mut window);
             window.frame(vec![]);
             assert!(window.button(x, y, true).is_empty());
         }
+    }
+}
+
+#[test]
+fn corners_are_square_when_the_window_fills_the_screen() {
+    let mut window = Window::new();
+    assert_eq!(window.shell, (28, 1));
+    for (maximized, fullscreen) in [(true, false), (false, true), (true, true)] {
+        (window.maximized, window.fullscreen) = (maximized, fullscreen);
+        window.frame(vec![]);
+        assert_eq!(window.shell, (0, 0));
     }
 }
 

@@ -49,6 +49,14 @@ impl<'a> WindowFrame<'a> {
             .with_minimize_button(true)
     }
 
+    /// egui asks Windows for a shadow, but Windows draws it square, so it shows behind the rounded
+    /// corners. Call once at startup with `eframe::CreationContext::winit_window`.
+    #[cfg(windows)]
+    pub fn remove_shadow(window: &winit::window::Window) {
+        use winit::platform::windows::WindowExtWindows;
+        window.set_undecorated_shadow(false);
+    }
+
     /// Call once at the root of the native viewport, before adding any other UI.
     pub fn show<R>(self, ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> R {
         self.draw(ui, true, |_, ui| body(ui))
@@ -64,11 +72,16 @@ impl<'a> WindowFrame<'a> {
     fn draw<R>(self, ui: &mut Ui, has_title: bool, body: impl FnOnce(&mut Ui, &mut Ui) -> R) -> R {
         let t = Theme::current(ui.ctx());
         let bounds = ui.max_rect();
-        let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+        let (maximized, fullscreen) = ui.input(|i| {
+            let viewport = i.viewport();
+            let [maximized, fullscreen] = [viewport.maximized, viewport.fullscreen];
+            (maximized.unwrap_or(false), fullscreen.unwrap_or(false))
+        });
+        let fills_screen = maximized || fullscreen;
         let s = self.style;
-        let radius = if maximized { 0 } else { s.radius };
+        let radius = if fills_screen { 0 } else { s.radius };
         ui.painter().rect_filled(bounds, radius, t.background);
-        if !maximized {
+        if !fills_screen {
             ui.painter().rect_stroke(
                 bounds,
                 radius,
@@ -87,7 +100,7 @@ impl<'a> WindowFrame<'a> {
         let mut content = ui.new_child(UiBuilder::new().id_salt("bitrix-content").max_rect(area));
         content.set_clip_rect(area.expand(s.edge).intersect(ui.clip_rect()));
         let result = body(&mut slot, &mut content);
-        if self.resizable && !maximized {
+        if self.resizable && !fills_screen {
             self.resize_handles(ui, bounds);
         }
         result

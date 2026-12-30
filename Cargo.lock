@@ -150,6 +150,7 @@ dependencies = [
  "shadcn-egui-font-geist",
  "stats_alloc",
  "unicode-segmentation",
+ "winit",
 ]
 
 [[package]]

@@ -97,6 +97,10 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             fonts(&cc.egui_ctx);
+            #[cfg(windows)]
+            if let Some(window) = cc.winit_window() {
+                WindowFrame::remove_shadow(window);
+            }
             if capture {
                 Theme {
                     motion: Motion::OFF,

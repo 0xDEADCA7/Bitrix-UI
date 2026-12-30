@@ -98,6 +98,7 @@ dependencies = [
  "shadcn-egui-core",
  "shadcn-egui-font-geist",
  "unicode-segmentation",
+ "winit",
 ]
 
 [[package]]
