@@ -47,7 +47,7 @@ Diese Komponenten belegen ihren Platz im egui-Layout selbst. Ein Bildschirm best
 | Fortschritt und Meldungen | `TileProgress`, `Stepper`, `LoadingCard`, `ToastStack` |
 | Fenster | `WindowFrame`, `TabVariant::Plain` |
 
-Im Browser-Playground fehlen sie noch. Mit `cargo run --example demo` können Sie sie ausprobieren. [Rust-Beispiele](GUIDE.md#12-replace-the-system-window-frame) · [Größen, Zustände und zulässige Werte, auf Russisch](DESIGN_SYSTEM.md)
+Sie lassen sich im [Playground](https://0xdeadca7.github.io/Bitrix-UI/#waveform) oder mit `cargo run --example demo` ausprobieren. Den Fensterrahmen zeigt nur die Desktop-Demo. [Rust-Beispiele](GUIDE.md#12-replace-the-system-window-frame) · [Größen, Zustände und zulässige Werte, auf Russisch](DESIGN_SYSTEM.md)
 
 ## Erweiterte Komponenten
 

@@ -55,7 +55,7 @@ These widgets take their place in the egui layout, so a screen is a list of `ui.
 | Progress and messages | `TileProgress`, `Stepper`, `LoadingCard`, `ToastStack` |
 | Window | `WindowFrame`, `TabVariant::Plain` |
 
-The browser playground does not have them yet. Run `cargo run --example demo` to try them. [Rust examples](GUIDE.md#12-replace-the-system-window-frame) · [Sizes, states and allowed values, in Russian](DESIGN_SYSTEM.md)
+Try them in the [playground](https://0xdeadca7.github.io/Bitrix-UI/#waveform) or with `cargo run --example demo`. The window frame is only in the desktop demo. [Rust examples](GUIDE.md#12-replace-the-system-window-frame) · [Sizes, states and allowed values, in Russian](DESIGN_SYSTEM.md)
 
 ## Extended controls
 

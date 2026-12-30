@@ -57,7 +57,7 @@ Bitrix UI — набор компонентов, на котором постр�
 | Прогресс и сообщения | `TileProgress`, `Stepper`, `LoadingCard`, `ToastStack` |
 | Окно | `WindowFrame`, `TabVariant::Plain` |
 
-В браузерном демо их пока нет. Посмотреть можно командой `cargo run --example demo`. [Примеры на Rust](GUIDE.md#12-replace-the-system-window-frame) · [Размеры, состояния и допустимые значения](DESIGN_SYSTEM.md)
+Попробовать их можно в [браузерном демо](https://0xdeadca7.github.io/Bitrix-UI/#waveform) или командой `cargo run --example demo`. Рамка окна есть только в демо для компьютера. [Примеры на Rust](GUIDE.md#12-replace-the-system-window-frame) · [Размеры, состояния и допустимые значения](DESIGN_SYSTEM.md)
 
 ## Новые возможности
 

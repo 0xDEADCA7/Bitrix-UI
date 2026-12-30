@@ -373,10 +373,10 @@ Use `.resizable(false)` for a window of a fixed size and `.labels([...])` to tra
 
 ## 13. Build a settings screen
 
-`Card` draws the surface and makes the flow widgets inside it one layer lighter, so that they do not merge with it. `Setting` paints a title with an optional note and returns the place for the control. Widgets of the rectangle API need the lighter fill from the host.
+`Card` draws the surface and makes everything inside it one layer lighter, so that it does not merge with the card. This works for the flow widgets and for functions with a rectangle such as `button`, `switch` and `dropdown`. `Text` reads only the theme: inside your own `Tokens::scope` pass it a color. `Setting` paints a title with an optional note and returns the place for the control.
 
 ```rust
-use bitrix_ui::{Card, DropZone, DropdownStyle, Field, Kind, Setting, TileProgress, Tokens, switch};
+use bitrix_ui::{Card, DropZone, Field, Kind, Setting, TileProgress, dropdown, switch};
 
 fn screen(ui: &mut egui::Ui, language: &mut usize, subtitles: &mut bool, part: Option<f32>) {
     if ui.add(DropZone::new("files", "Drop a video here").note("or click to choose")).clicked() {
@@ -387,8 +387,7 @@ fn screen(ui: &mut egui::Ui, language: &mut usize, subtitles: &mut bool, part: O
     }
     Card::new().rows().show(ui, |ui| {
         let place = Setting::new("Language").control(148.0).show(ui);
-        let style = DropdownStyle { fill: Some(Tokens::current(ui).surface), ..Default::default() };
-        style.show(ui, "language", place, "Language", &["English", "Deutsch"], language);
+        dropdown(ui, "language", place, "Language", &["English", "Deutsch"], language);
 
         let row = Setting::new("Subtitles").note("Saved next to the video");
         let place = row.control(44.0).show(ui);
@@ -426,6 +425,8 @@ fn album(ui: &mut egui::Ui, cover: Option<SizedTexture>, wave: &[f32], at: &mut 
     ui.add(RateChart::new("speed", speed).label("Download speed"));
 }
 ```
+
+Names that a component announces by default are in Russian, as in Bitrix Shift. Replace them with `.label(...)`, `.labels(...)`, `.clear_label(...)` or `PinLabels` in another language.
 
 The other widgets of this group follow the same pattern: a stable key, borrowed data and an optional `WidgetStyle`. Charts have no text of their own, so pass a name for a screen reader with `.label(...)`: `Spectrum`, `Sparkline` and `ActivityGrid` stay unnamed without it. The [design system](DESIGN_SYSTEM.md) lists every widget with its sizes, states, allowed values and an example, in Russian.
 
