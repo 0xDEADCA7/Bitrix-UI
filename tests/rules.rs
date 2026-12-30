@@ -1,6 +1,6 @@
 //! Rules of the design system that hold for every component, not for a single one.
 mod common;
-use bitrix_ui::{Theme, *};
+use bitrix_ui::{Direction, Theme, *};
 use common::{click, frame, key};
 use egui::{
     Color32, Context, Event, FullOutput, Key, Modifiers, PointerButton, RawInput, Shape, Ui, pos2,
@@ -211,4 +211,74 @@ fn screen_reader_hears_charts_and_transfers() {
     }
     let waiting = heard.iter().filter(|h| *h == "Соединяемся");
     assert_eq!(waiting.count(), 2);
+}
+
+#[test]
+fn controls_with_a_rectangle_do_not_merge_with_a_card() {
+    let ctx = context(Motion::OFF);
+    let (mut on, mut right, mut at) = (false, false, 0);
+    let mut inside = None;
+    let output = frame(&ctx, vec![], |ui| {
+        Card::new().show(ui, |ui| {
+            inside = Some(Tokens::current(ui));
+            let place = |y| rect(24.0, y, 120.0, 38.0);
+            button(ui, place(24.0), "Open", Kind::Alt);
+            dropdown(ui, "list", place(70.0), "List", &["A"], &mut at);
+            switch(ui, place(120.0).right_center(), &mut on, "Switch");
+            let words = ["A", "B"];
+            choice(
+                ui,
+                place(170.0).right_center(),
+                &mut right,
+                "Choice",
+                words,
+                [40.0; 2],
+            );
+            progress_in(ui, "file", rect(24.0, 220.0, 80.0, 80.0), 0.0);
+        });
+    });
+    let inside = inside.unwrap();
+    let fills = fills(&output);
+    assert_eq!(fills[0], SURFACE);
+    assert!(!fills[1..].contains(&SURFACE), "{fills:?}");
+    assert_eq!(fills[1..3], [inside.surface; 2]);
+    // The rail and the knob of the switch, then the bar of the choice.
+    assert_eq!(fills[3..6], [inside.border, inside.muted, inside.border]);
+}
+
+#[test]
+fn screen_reader_hears_the_order_of_a_column() {
+    let ctx = context(Motion::OFF);
+    ctx.enable_accesskit();
+    let mut sort = Sort::default();
+    sort.set(1, Some(Direction::Descending));
+    let output = frame(&ctx, vec![], |ui| {
+        ui.add(SortHeader::new("files", 1, "Размер", &mut sort));
+    });
+    let update = output.platform_output.accesskit_update.unwrap();
+    let mut nodes = update.nodes.iter().map(|(_, node)| node);
+    let header = nodes.find(|node| node.label() == Some("Размер")).unwrap();
+    let descending = egui::accesskit::SortDirection::Descending;
+    assert_eq!(header.sort_direction(), Some(descending));
+}
+
+#[test]
+fn base_modules_do_not_depend_on_widgets() {
+    let base = [
+        "buttons",
+        "controls",
+        "dropdown",
+        "icons",
+        "input",
+        "paint",
+        "theme",
+        "tokens",
+        "transfer",
+        "typography",
+    ];
+    for module in base {
+        let path = format!("{}/src/{module}.rs", env!("CARGO_MANIFEST_DIR"));
+        let code = std::fs::read_to_string(path).unwrap();
+        assert!(!code.contains("widgets::"), "{module} depends on widgets");
+    }
 }

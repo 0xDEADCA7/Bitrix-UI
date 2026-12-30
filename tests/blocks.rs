@@ -365,3 +365,24 @@ fn screen_reader_hears_the_state() {
         assert!(heard.contains(&words), "{words}: {heard:?}");
     }
 }
+
+#[test]
+fn style_changes_the_size_of_a_card_and_of_a_setting() {
+    let size = |width, height| WidgetStyle {
+        width: Some(width),
+        height: Some(height),
+        ..Default::default()
+    };
+    let (mut card, mut place) = (egui::Rect::NOTHING, egui::Rect::NOTHING);
+    frame(&Context::default(), vec![], |ui| {
+        let before = ui.cursor().min;
+        Card::new().style(size(200.0, 150.0)).show(ui, |ui| {
+            let row = Setting::new("Title").control(40.0);
+            place = row.style(size(120.0, 80.0)).show(ui);
+        });
+        card = egui::Rect::from_min_max(before, ui.min_rect().max);
+    });
+    assert_eq!(card.size(), egui::vec2(200.0, 150.0));
+    let row = card.min + egui::Vec2::splat(Metrics::default().card_padding);
+    assert_eq!(place.right_center(), row + egui::vec2(120.0, 40.0));
+}
