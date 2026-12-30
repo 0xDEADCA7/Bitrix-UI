@@ -1,4 +1,4 @@
-use crate::{Effects, FULL, Icon, Theme, X, icon, rect, square, text};
+use crate::{Effects, FULL, Icon, Theme, Tokens, X, icon, rect, square, text};
 use egui::{Align2, CornerRadius, Painter, Rect, Stroke, StrokeKind, Ui, vec2};
 pub fn pin_cells(p: &Painter, y: f32, digits: &str, active: bool) {
     PinStyle::default().paint(p, rect(X, y, FULL, 58.0), digits, active)
@@ -26,10 +26,14 @@ impl Default for PinStyle {
 }
 impl PinStyle {
     pub fn paint(self, p: &Painter, area: Rect, digits: &str, active: bool) {
+        let tokens = Tokens::from_theme(&Theme::current(p.ctx()));
+        self.paint_with(p, tokens, area, digits, active);
+    }
+
+    pub(crate) fn paint_with(self, p: &Painter, t: Tokens, area: Rect, digits: &str, active: bool) {
         if !area.is_positive() || self.count == 0 {
             return;
         }
-        let theme = Theme::current(p.ctx());
         let count = self.count.min(64);
         let gap = self.gap.max(0.0).min(area.width() / (2 * count) as f32);
         let w = (area.width() - (count - 1) as f32 * gap) / count as f32;
@@ -43,17 +47,18 @@ impl PinStyle {
                 area.height(),
             );
             if let Some(ch) = chars.next() {
-                p.rect_filled(r, self.radius, theme.surface);
+                p.rect_filled(r, self.radius, t.surface);
                 text(&self.mask.unwrap_or(ch).to_string())
                     .size(self.size.min(w).min(r.height() * 0.7))
                     .weight(600.0)
+                    .color(t.ink)
                     .width(w)
                     .at(p, r.center(), Align2::CENTER_CENTER);
             } else {
                 p.rect_stroke(
                     r,
                     self.radius,
-                    Stroke::new(1.5, if next { theme.text } else { theme.raised }),
+                    Stroke::new(1.5, if next { t.ink } else { t.border }),
                     StrokeKind::Inside,
                 );
                 next = false;

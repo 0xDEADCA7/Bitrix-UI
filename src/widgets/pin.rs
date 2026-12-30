@@ -1,8 +1,9 @@
 //! PIN entry and keypad from Bitrix Shift. The application owns the code and validation.
-use super::{press, reserve};
+use super::{Tokens, press, reserve};
 use crate::{FULL, Icon, PinStyle, Theme, icon, plate, text};
 use egui::{
-    Align2, Event, Id, Key, PointerButton, Rect, Response, Role, Ui, Widget, WidgetInfo, vec2,
+    Align2, Color32, Event, Id, Key, PointerButton, Rect, Response, Role, Ui, Widget, WidgetInfo,
+    vec2,
 };
 use std::{fmt::Debug, hash::Hash};
 
@@ -126,7 +127,7 @@ impl<'a> NumericKeypad<'a> {
         if !area.is_positive() {
             return out;
         }
-        let t = Theme::current(ui.ctx());
+        let t = Tokens::current(ui);
         let k = scale(area.width());
         let gap = self.style.gap.max(0.) * k;
         let dx = gap.min(area.width() / 4.);
@@ -159,7 +160,7 @@ impl<'a> NumericKeypad<'a> {
             let fill = if matches!(action, Digit(_)) {
                 t.surface
             } else {
-                t.background
+                Color32::TRANSPARENT
             };
             plate(ui, &response, radius, fill);
             match action {
@@ -168,7 +169,7 @@ impl<'a> NumericKeypad<'a> {
                     Icon::Back,
                     r.center(),
                     (self.style.icon_size * k).clamp(0., h.min(w)),
-                    t.text,
+                    t.ink,
                 ),
                 Cancel => {
                     text(label)
@@ -182,6 +183,7 @@ impl<'a> NumericKeypad<'a> {
                     text(label)
                         .size(digit_size)
                         .weight(self.style.digit_weight)
+                        .color(t.ink)
                         .width(w)
                         .at(ui.painter(), r.center(), Align2::CENTER_CENTER);
                 }
@@ -337,7 +339,7 @@ impl<'a> PinInput<'a> {
             size: self.style.size * k,
             ..self.style
         }
-        .paint(ui.painter(), area, self.value, active);
+        .paint_with(ui.painter(), Tokens::current(ui), area, self.value, active);
         PinResponse {
             response,
             completed: !cancelled && inserted && self.value.len() == count,
@@ -419,23 +421,24 @@ impl<'a> PinPad<'a> {
         let area = reserve(ui, Some(w), height * k);
         if self.header && area.is_positive() {
             let labels = self.keypad.labels;
-            let theme = Theme::current(ui.ctx());
-            let (hint, ink) = match (self.keypad.busy, self.error) {
-                (true, _) => (labels.busy, theme.muted),
-                (_, Some(message)) => (message, theme.error),
-                _ => (labels.hint, theme.muted),
+            let t = Tokens::current(ui);
+            let (hint, color) = match (self.keypad.busy, self.error) {
+                (true, _) => (labels.busy, t.muted),
+                (_, Some(message)) => (message, Theme::current(ui.ctx()).error),
+                _ => (labels.hint, t.muted),
             };
             let width = w - 8. * k;
             text(labels.title)
                 .size(28. * k)
                 .weight(600.)
+                .color(t.ink)
                 .width(width)
                 .at(
                     ui.painter(),
                     area.min + vec2(4., 34.) * k,
                     Align2::LEFT_CENTER,
                 );
-            text(hint).size(15. * k).color(ink).width(width).at(
+            text(hint).size(15. * k).color(color).width(width).at(
                 ui.painter(),
                 area.min + vec2(4., 63.) * k,
                 Align2::LEFT_CENTER,
