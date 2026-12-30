@@ -136,7 +136,7 @@ fn row_action(ui: &egui::Ui, area: egui::Rect, record: u64, label: &str) -> bool
 | `motion.progress` | 0.25 s | Progress tile interpolation |
 | `motion.pulse` | 2.4 rad/s | Waiting indicator |
 
-Install `Motion::OFF` for reduced motion. For a custom effect, use `transition` with a stable ID and a curve mapping zero to zero and one to one. The custom duration is explicit. Pass zero when the user requests reduced motion. Use one interpolated value to synchronize position, size and color.
+Install `Motion::OFF` for reduced motion. It also stops the fading of menus and the smooth scrolling of egui itself, and the next theme with motion returns the values chosen by the host. For a custom effect, use `transition` with a stable ID and a curve mapping zero to zero and one to one. The custom duration is explicit. Pass zero when the user requests reduced motion. Use one interpolated value to synchronize position, size and color.
 
 ### Custom transition
 
@@ -427,11 +427,11 @@ fn album(ui: &mut egui::Ui, cover: Option<SizedTexture>, wave: &[f32], at: &mut 
 }
 ```
 
-The other widgets of this group follow the same pattern: a stable key, borrowed data and an optional `WidgetStyle`. The [design system](DESIGN_SYSTEM.md) lists every widget with its sizes, states, allowed values and an example, in Russian.
+The other widgets of this group follow the same pattern: a stable key, borrowed data and an optional `WidgetStyle`. Charts have no text of their own, so pass a name for a screen reader with `.label(...)`: `Spectrum`, `Sparkline` and `ActivityGrid` stay unnamed without it. The [design system](DESIGN_SYSTEM.md) lists every widget with its sizes, states, allowed values and an example, in Russian.
 
 ## PIN input and keypad
 
-`PinPad` combines the input, optional heading and 3 × 4 keypad from Bitrix Shift. The default width is 392 points and the height is 617. Narrower layouts scale down. Use `.header(false)` when the screen already has a title. Use `.spacing(24.0)` to reduce the gap between the field and the keypad.
+`PinPad` combines the input, optional heading and 3 × 4 keypad from Bitrix Shift. Its colors come from the nearest `Tokens`, so it also works inside a `Card`. The default width is 392 points and the height is 617. Narrower layouts scale down. Use `.header(false)` when the screen already has a title. Use `.spacing(24.0)` to reduce the gap between the field and the keypad.
 
 Keep one `String` per code in the host. For simple editing use `ui.add(PinPad::new("pair", &mut self.pin))`. The `.show(ui)` form also returns one-frame completion and cancellation events.
 
