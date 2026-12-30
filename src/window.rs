@@ -134,11 +134,13 @@ impl<'a> WindowFrame<'a> {
         let mut title = area;
         title.set_right(minimize.left());
         // Bare senses, here and on the edges: invisible areas must not become Tab stops.
-        let drag = ui.interact(
-            title,
-            ui.make_persistent_id("bitrix-title"),
-            Sense::CLICK | Sense::DRAG,
-        );
+        // The header of a fullscreen window has nowhere to move.
+        let sense = if ui.input(|i| i.viewport().fullscreen == Some(true)) {
+            Sense::hover()
+        } else {
+            Sense::CLICK | Sense::DRAG
+        };
+        let drag = ui.interact(title, ui.make_persistent_id("bitrix-title"), sense);
         if self.resizable && drag.double_clicked_by(PointerButton::Primary) {
             ui.ctx()
                 .send_viewport_cmd(ViewportCommand::Maximized(!maximized));
