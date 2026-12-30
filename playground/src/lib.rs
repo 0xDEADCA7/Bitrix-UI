@@ -1,4 +1,5 @@
 mod directory;
+mod showcase;
 use std::collections::HashMap;
 
 use bitrix_ui::*;
@@ -139,6 +140,7 @@ struct Demo {
     qr: Option<Qr>,
     photo: Option<egui::TextureHandle>,
     directory: directory::Directory,
+    showcase: showcase::Showcase,
     order: Sort<usize>,
     page_state: Page,
     records: Vec<usize>,
@@ -164,6 +166,7 @@ impl Demo {
             qr: None,
             photo: None,
             directory: Default::default(),
+            showcase: Default::default(),
             order: Default::default(),
             page_state: Page::new(10),
             records: Vec::new(),
@@ -634,7 +637,26 @@ impl Demo {
             "waiting" => waiting_in(ui, panel, &label),
             "done" => done_in(ui, panel, &label),
             "failed" => failed_in(ui, panel, &label, &self.get("message")),
-            _ => {}
+            _ => self.flow(ui, &label),
+        }
+    }
+
+    /// A widget that takes its place in a column of the given width.
+    fn flow(&mut self, ui: &mut egui::Ui, label: &str) {
+        let before = self.num("value");
+        let mut value = before;
+        let props = showcase::Props {
+            page: &self.page,
+            label,
+            width: self.num("width"),
+            value: &mut value,
+        };
+        let event = self.showcase.show(ui, props);
+        if value.round() != before.round() {
+            self.report("value", value.round());
+        }
+        if let Some(event) = event {
+            self.report("event", event);
         }
     }
 

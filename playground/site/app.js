@@ -42,6 +42,11 @@ const pinResult = `if result.cancelled {
 } else if result.completed {
     // Ask your application to verify the code.
 }`;
+// Widgets of a column: the width comes from a style.
+const width = (value=320,min=80,max=392) => range('width','Width',value,min,max);
+const share = (caption,value) => range('value',caption,value,0,100,1,'%');
+const flow = name => [word('label','Accessible name',name),width()];
+const sized = p => `\n    .style(WidgetStyle { width: Some(${f(p.width)}), ..Default::default() })`;
 const groups = {
   Workspace: [
     ['directory','Team directory',[
@@ -184,6 +189,49 @@ if let Some(action) = keys.action {
     ['failed', 'Failed', [word('label', 'Title', 'Transfer failed'), word('message', 'Message', 'The connection was interrupted. Try again.'),side],
       p => `failed_in(ui, ${panel(p)}, ${str(p.label)}, ${str(p.message)});`],
   ],
+  'Sound and data': [
+    ['waveform','Waveform',[...flow('Position'),share('Position',62)],
+      p => `// Keep the position in your application state.\nif ui.add(Waveform::new("track", &samples, &mut position).label(${str(p.label)})${sized(p)}).changed() {\n    // seek\n}`],
+    ['spectrum','Spectrum',[...flow('Loudness by frequency'),share('Loudness',74)],
+      p => `ui.add(Spectrum::new("bands", &levels).label(${str(p.label)})${sized(p)});`],
+    ['level-meter','Level meter',[width(),share('Level',74)],p => `ui.add(LevelMeter::new("microphone", ${f(p.value / 100)})${sized(p)});`],
+    ['activity-grid','Activity grid',[word('label','Accessible name','Activity in half a year'),width(392,200)],
+      p => `ui.add(ActivityGrid::new("year", &days, 7, 26).label(${str(p.label)}));`],
+    ['sparkline','Sparkline',flow('Speed'),p => `ui.add(Sparkline::new("speed", &speed).label(${str(p.label)})${sized(p)});`],
+    ['rate-chart','Rate chart',flow('Network and disk'),
+      p => `ui.add(RateChart::new("rate", &network).line(&disk).label(${str(p.label)})${sized(p)});`],
+    ['ring-progress','Ring progress',[width(88,40,140),share('Progress',62)],p => `ui.add(RingProgress::new("copy", ${f(p.value / 100)})${sized(p)});`],
+    ['tile-progress','Tile progress',[...flow('Copying'),share('Progress',62)],
+      p => `// Pass None while the share is unknown.\nui.add(TileProgress::new("copy", Some(${f(p.value / 100)})).label(${str(p.label)})${sized(p)});`],
+    ['counter','Animated counter',[width(),range('value','Number',42,0,100,1,'')],p => `ui.add(AnimatedCounter::new("files", ${p.value})${sized(p)});`],
+  ],
+  Input: [
+    ['knob','Knob',[word('label','Accessible name','Volume'),width(88,60,140),share('Value',74)],
+      p => `ui.add(Knob::new("volume", &mut volume, 0.0..=1.0).label(${str(p.label)})${sized(p)});`],
+    ['range-slider','Range slider',[width()],p => `ui.add(RangeSlider::new("cut", &mut range, 0.0..=1.0).labels("Start", "End")${sized(p)});`],
+    ['hold-button','Hold button',[word('label','Label','Hold to delete'),width()],
+      p => `let hold = std::time::Duration::from_secs(1);\nif ui.add(HoldButton::new("delete", ${str(p.label)}, hold)${sized(p)}).changed() {\n    // confirmed\n}`],
+    ['reorder-list','Reorder list',[width()],p => `if ui.add(ReorderList::new("queue", &mut names)${sized(p)}).changed() {\n    // save the new order\n}`],
+  ],
+  Catalog: [
+    ['poster','Poster',[word('label','Title','Pacific'),width(156,100,240),share('Progress',62)],
+      p => `if ui.add(Poster::new("album", ${str(p.label)}, cover).badge("New").part(Some(${f(p.value / 100)}))${sized(p)}).clicked() {\n    // open\n}`],
+    ['banner','Banner',[word('label','Title','Pacific'),width()],p => `ui.add(Banner::new("album", ${str(p.label)}, picture).caption("Album, 2026")${sized(p)});`],
+    ['filmstrip','Filmstrip',flow('Pictures'),p => `ui.add(Filmstrip::new("pictures", &pictures, &mut selected).label(${str(p.label)})${sized(p)});`],
+    ['list-item','List item',[width(280)],p => `if ui.add(ListItem::new("album", "Pacific").picture(cover).selected(true)${sized(p)}).clicked() {\n    // open\n}`],
+    ['menu','Menu',[word('label','Button','Actions'),width(200)],
+      p => `let owner = ui.add(Field::new("actions").width(${f(p.width)}).button(${str(p.label)}, Kind::Alt));\nif let Some(index) = Menu::new(&["Open", "Show in folder", "Remove"]).on_click().show(ui, &owner) {\n    // run the action\n}`],
+  ],
+  Blocks: [
+    ['card','Card and settings',[word('label','Setting','Subtitles'),width(392,320)],
+      p => `Card::new().rows().show(ui, |ui| {\n    let place = Setting::new("Language").control(148.0).show(ui);\n    dropdown(ui, "language", place, "Language", &["English", "Deutsch"], &mut language);\n    let line = Setting::new(${str(p.label)}).note("The file appears next to the video");\n    let edge = line.control(44.0).show(ui).right_center();\n    switch(ui, edge, &mut enabled, ${str(p.label)});\n});`],
+    ['drop-zone','Drop zone',[word('label','Title','Drop a video or a sound here'),width(392,240)],
+      p => `if ui.add(DropZone::new("files", ${str(p.label)}).note("or click to choose")${sized(p)}).clicked() {\n    // open the file dialog\n}`],
+    ['stepper','Stepper',[width(392,240),share('Done',50)],p => `ui.add(Stepper::new("steps", &["Files", "Code", "Transfer"], ${Math.trunc(p.value * 3 / 100)})${sized(p)});`],
+    ['toasts','Toasts',[word('label','Message','Link copied'),width()],
+      p => `// Keep the ToastStack in your application state.\ntoasts.push(${str(p.label)}, std::time::Duration::from_secs(4));\ntoasts.show(ui);`],
+    ['loading-card','Loading card',[width()],p => `ui.add(LoadingCard::new()${sized(p)});`],
+  ],
   Examples: [['settings', 'Settings', []], ['pairing', 'Pairing', []], ['transfer', 'Transfer', []]],
 };
 
@@ -197,7 +245,7 @@ for (const [group, items] of Object.entries(groups)) {
   }
 }
 
-const SHORT = ['pin-input','avatar','avatar-group','favorite','identity','search','chip','pagination','skeleton','empty-state','checkbox','radio','text-field','tabs','slider','badge','bar','spinner','button', 'icon-button', 'switch', 'choice', 'pin-cells'];
+const SHORT = [...['Sound and data','Input','Catalog','Blocks'].flatMap(group => groups[group].map(([id]) => id)).filter(id => !['poster','banner','menu','card'].includes(id)), 'pin-input','avatar','avatar-group','favorite','identity','search','chip','pagination','skeleton','empty-state','checkbox','radio','text-field','tabs','slider','badge','bar','spinner','button', 'icon-button', 'switch', 'choice', 'pin-cells'];
 let gallery, page, values, editors, clicks;
 let photoGeneration=0, hasPhoto=false;
 function resetPhoto(id) {
@@ -242,7 +290,7 @@ const colorful=$('#colorful'), face=$('#font'), pack=$('#pack'), ease=$('#ease')
 const motion = $('#motion'), still = matchMedia('(prefers-reduced-motion: reduce)');
 
 // `use` lines for the names a snippet mentions.
-const UI = ['PinInput','PinPad','PinLabels','NumericKeypad','KeypadStyle','KeypadAction','DetailPalette','Table','Column','Avatar','AvatarGroup','Presence','Identity','Favorite','Search','Chip','Sort','SortHeader','Page','Pagination','VirtualList','EmptyState','Skeleton','Tab','Tabs','TabVariant','Tokens','DropdownStyle','Control','ControlStyle','SwitchStyle','PinStyle','switch_in','waiting_in','done_in','failed_in','progress_in','Easing','Effects','Typeface','IconSet','ButtonStyle', 'Icon', 'Kind', 'Motion', 'Qr', 'TEXT', 'Theme', 'button', 'choice', 'done', 'dropdown', 'failed', 'icon', 'icon_button', 'mark', 'rect', 'row', 'scroll_style', 'square', 'styled_button', 'switch', 'text', 'waiting'];
+const UI = ['WidgetStyle','Waveform','Spectrum','LevelMeter','ActivityGrid','Sparkline','RateChart','RingProgress','TileProgress','AnimatedCounter','Knob','RangeSlider','HoldButton','ReorderList','Poster','Banner','Filmstrip','ListItem','Menu','Field','Card','Setting','DropZone','Stepper','LoadingCard','PinInput','PinPad','PinLabels','NumericKeypad','KeypadStyle','KeypadAction','DetailPalette','Table','Column','Avatar','AvatarGroup','Presence','Identity','Favorite','Search','Chip','Sort','SortHeader','Page','Pagination','VirtualList','EmptyState','Skeleton','Tab','Tabs','TabVariant','Tokens','DropdownStyle','Control','ControlStyle','SwitchStyle','PinStyle','switch_in','waiting_in','done_in','failed_in','progress_in','Easing','Effects','Typeface','IconSet','ButtonStyle', 'Icon', 'Kind', 'Motion', 'Qr', 'TEXT', 'Theme', 'button', 'choice', 'done', 'dropdown', 'failed', 'icon', 'icon_button', 'mark', 'rect', 'row', 'scroll_style', 'square', 'styled_button', 'switch', 'text', 'waiting'];
 const EGUI = ['vec2','Align2', 'Color32', 'FontFamily', 'ScrollArea', 'pos2'];
 function snippet() {
   const setup = [];
