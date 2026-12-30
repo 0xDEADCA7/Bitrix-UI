@@ -1,6 +1,9 @@
 use super::{Avatar, Tokens, press, reserve};
 use crate::{Direction, Icon, Page, Sort, Theme, focus, icon, text};
-use egui::{Align2, Id, Rect, Response, Role, Sense, Stroke, Ui, Widget, WidgetInfo, vec2};
+use egui::{
+    Align2, Id, Rect, Response, Role, Sense, Stroke, Ui, Widget, WidgetInfo,
+    accesskit::SortDirection, vec2,
+};
 use std::{fmt::Debug, hash::Hash};
 
 /// Shift-click to add a secondary sort. Click a single column three times to clear.
@@ -43,18 +46,16 @@ impl<K: Eq + Hash + Debug + Clone> Widget for SortHeader<'_, K> {
             response.mark_changed();
         }
         let state = self.order.direction(&self.column);
-        let symbol = match state {
-            Some(Direction::Ascending) => "↑",
-            Some(Direction::Descending) => "↓",
-            None => "↕",
-        };
-        response.widget_info(|| {
-            WidgetInfo::labeled(
-                Role::Button,
-                ui.is_enabled(),
-                format!("{} {symbol}", self.label),
-            )
-        });
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), self.label));
+        // The reader names the order itself, in the language of the user.
+        if let Some(direction) = state {
+            ui.ctx().accesskit_node_builder(response.id, |node| {
+                node.set_sort_direction(match direction {
+                    Direction::Ascending => SortDirection::Ascending,
+                    Direction::Descending => SortDirection::Descending,
+                });
+            });
+        }
         let p = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
         let color = if state.is_some() {
             t.accent
