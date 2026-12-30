@@ -1,8 +1,7 @@
 use super::{Tokens, reserve};
+pub(super) use crate::controls::pointer;
 use crate::{Easing, Effects, Metrics, Theme, fraction, theme::duration};
-use egui::{
-    Color32, Id, Key, Pos2, Rect, Response, Role, Sense, Stroke, Ui, Vec2, WidgetInfo, vec2,
-};
+use egui::{Color32, Id, Key, Rect, Response, Role, Sense, Stroke, Ui, Vec2, WidgetInfo, vec2};
 
 /// Local overrides, resolved against the nearest Tokens scope and the context theme.
 #[derive(Clone, Copy, Default, Debug)]
@@ -107,12 +106,6 @@ pub(super) fn drag(ui: &Ui, area: Rect, id: Id) -> Response {
         ui.scroll_to_rect(area, None);
     }
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
-}
-
-/// Where the primary button holds the widget. Other buttons must not change values.
-pub(super) fn pointer(ui: &Ui, r: &Response) -> Option<Pos2> {
-    let primary = ui.input(|i| i.pointer.primary_down() || i.pointer.primary_released());
-    r.interact_pointer_pos().filter(|_| primary)
 }
 
 pub(super) fn adjust(ui: &Ui, r: &Response, part: f32) -> Option<f32> {

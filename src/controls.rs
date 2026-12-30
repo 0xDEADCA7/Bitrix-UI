@@ -253,7 +253,7 @@ impl Control {
         let mut t = fraction((*value - start) / span);
         if active {
             let mut input = None;
-            if let Some(pos) = response.interact_pointer_pos() {
+            if let Some(pos) = pointer(ui, &response) {
                 let raw = egui::remap_clamp(pos.x, x.clone(), 0.0..=1.0);
                 input = Some(if delta > 0.0 && raw < 1.0 {
                     (raw / delta).round() * delta
@@ -441,6 +441,12 @@ pub(crate) fn selection(ui: &Ui, cells: &[Response]) -> Option<usize> {
         }
     }
     None
+}
+
+/// Where the primary button holds the widget. Other buttons must not change values.
+pub(crate) fn pointer(ui: &Ui, r: &Response) -> Option<egui::Pos2> {
+    let primary = ui.input(|i| i.pointer.primary_down() || i.pointer.primary_released());
+    r.interact_pointer_pos().filter(|_| primary)
 }
 
 pub(crate) fn capture_arrows(ui: &Ui, id: Id) {
