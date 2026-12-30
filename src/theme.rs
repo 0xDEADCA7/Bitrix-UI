@@ -1,4 +1,4 @@
-use egui::{Color32, Context, FontFamily, Id};
+use egui::{Color32, Context, FontFamily, Id, style::ScrollAnimation};
 
 /// Optional overrides. Unspecified fields inherit the application theme.
 #[derive(Clone, Default)]
@@ -46,6 +46,7 @@ impl Default for Theme {
 
 impl Theme {
     pub fn install(self, ctx: &Context) {
+        HostAnimations::follow(ctx, self.motion);
         ctx.data_mut(|d| d.insert_temp(Id::unique("bitrix_ui.theme"), self));
         ctx.request_repaint();
     }
@@ -79,6 +80,43 @@ impl Motion {
         progress: 0.0,
         pulse: 0.0,
     };
+}
+
+/// Fading of popups and scrolling belong to egui and have no other switch than its style.
+/// The values chosen by the host wait here while motion is off.
+#[derive(Clone, Copy)]
+struct HostAnimations {
+    time: f32,
+    scroll: ScrollAnimation,
+}
+impl HostAnimations {
+    fn follow(ctx: &Context, motion: Motion) {
+        let id = Id::unique("bitrix_ui.host_animations");
+        let saved = ctx.data(|d| d.get_temp::<Self>(id));
+        let next = match saved {
+            None if motion.toggle <= 0.0 => {
+                let style = ctx.global_style();
+                let host = Self {
+                    time: style.animation_time,
+                    scroll: style.scroll_animation,
+                };
+                ctx.data_mut(|d| d.insert_temp(id, host));
+                Self {
+                    time: 0.0,
+                    scroll: ScrollAnimation::none(),
+                }
+            }
+            Some(host) if motion.toggle > 0.0 => {
+                ctx.data_mut(|d| d.remove::<Self>(id));
+                host
+            }
+            _ => return,
+        };
+        ctx.all_styles_mut(|style| {
+            style.animation_time = next.time;
+            style.scroll_animation = next.scroll;
+        });
+    }
 }
 
 /// Interpolate a normalized value with a stable id and a caller-defined easing curve.
