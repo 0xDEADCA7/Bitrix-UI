@@ -380,6 +380,8 @@ fn units(ui: &egui::Ui, line: egui::Rect, bits: &mut bool) -> bool {
 
 Переключение между разделами одного экрана, от 2 до 5 вкладок. Размеры как у `choice`. Вид `TabVariant::Segmented` (по умолчанию) или `Underline` с чертой толщиной 3. `Tab::disabled()` выключает вкладку, `Tab::count(n)` добавляет число. `Tabs::manual(true)` меняет раздел только по Enter или Space.
 
+Вид `TabVariant::Plain` предназначен для шапки окна, как в Bitrix Shift: одни слова 15/500 с просветом 20, выбранное цветом `TEXT`, остальные `MUTED`. Если слова не помещаются, они складываются в одну кнопку со стрелкой, и список вкладок открывается под ней. Пример в [разделе 8](#8-рамка-окна).
+
 ```rust
 use bitrix_ui::*;
 
@@ -930,6 +932,8 @@ fn share(ui: &egui::Ui, cached: &mut Option<Qr>, link: &str) {
 
 В развёрнутом окне нет скругления, контура и зон изменения размера. `.resizable(false)` убирает кнопку «Развернуть» и зоны по краям, как в самом Bitrix Shift. Тогда выключите изменение размера и в `ViewportBuilder`. Подписи кнопок меняет `.labels([...])`: свернуть, развернуть, восстановить, закрыть.
 
+`show_with_header(ui, |header, ui| ...)` вместо названия отдаёт приложению место в шапке между знаком и кнопками окна. Там стоят вкладки `TabVariant::Plain`, а у правого края может стоять `icon_button` 36 × 36, например «Настройки». Пустые места шапки по-прежнему перемещают окно.
+
 Требования: `WindowFrame::viewport(...)` при создании окна, прозрачный `clear_color`, вызов `show` один раз на корневом `Ui`, наименьший размер окна не меньше 440 × 392.
 
 | Параметр | По умолчанию | Допустимо |
@@ -969,6 +973,21 @@ fn window() -> ViewportBuilder {
 fn root(ui: &mut Ui) {
     WindowFrame::new("Моё приложение").show(ui, |ui| {
         ui.add(Field::new("start").button("Начать", Kind::Main));
+    });
+}
+```
+
+Вкладки в шапке:
+
+```rust
+use bitrix_ui::*;
+use egui::Ui;
+
+fn root(ui: &mut Ui, page: &mut usize) {
+    let tabs = [Tab::new(0, "Библиотека"), Tab::new(1, "Загрузки").count(2)];
+    WindowFrame::new("Моё приложение").show_with_header(ui, |header, ui| {
+        header.add(Tabs::new("pages", &tabs, page).variant(TabVariant::Plain));
+        text("Содержимое").at(ui.painter(), ui.max_rect().min, egui::Align2::LEFT_TOP);
     });
 }
 ```

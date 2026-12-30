@@ -1,8 +1,8 @@
 //! Opt-in client decorations. Movement, resizing and snapping belong to the window manager.
 use crate::{FrameStyle, Icon, Theme, focus, hit, icon_button, mark, text};
 use egui::{
-    Align2, CursorIcon, PointerButton, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder,
-    ViewportBuilder, ViewportCommand, pos2, vec2, viewport::ResizeDirection,
+    Align, Align2, CursorIcon, Layout, PointerButton, Rect, Sense, Stroke, StrokeKind, Ui,
+    UiBuilder, ViewportBuilder, ViewportCommand, pos2, vec2, viewport::ResizeDirection,
 };
 
 #[must_use]
@@ -51,6 +51,17 @@ impl<'a> WindowFrame<'a> {
 
     /// Call once at the root of the native viewport, before adding any other UI.
     pub fn show<R>(self, ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> R {
+        self.draw(ui, true, |_, ui| body(ui))
+    }
+
+    /// The first `Ui` of the body is the free part of the header, between the mark and the window
+    /// buttons. Put [`Tabs`](crate::Tabs) of the `Plain` variant there. It has no title, and its
+    /// empty places still move the window.
+    pub fn show_with_header<R>(self, ui: &mut Ui, body: impl FnOnce(&mut Ui, &mut Ui) -> R) -> R {
+        self.draw(ui, false, body)
+    }
+
+    fn draw<R>(self, ui: &mut Ui, has_title: bool, body: impl FnOnce(&mut Ui, &mut Ui) -> R) -> R {
         let t = Theme::current(ui.ctx());
         let bounds = ui.max_rect();
         let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
@@ -67,19 +78,23 @@ impl<'a> WindowFrame<'a> {
         }
         let mut header = bounds;
         header.set_height(s.header.min(bounds.height()));
-        self.header(ui, header, &t, maximized);
+        let free = self.header(ui, header, &t, maximized, has_title);
+        let row = Layout::left_to_right(Align::Center);
+        let slot = UiBuilder::new().id_salt("bitrix-header").max_rect(free);
+        let mut slot = ui.new_child(slot.layout(row));
         let mut area = bounds.shrink(s.padding);
         area.set_top(header.bottom());
         let mut content = ui.new_child(UiBuilder::new().id_salt("bitrix-content").max_rect(area));
         content.set_clip_rect(area.expand(s.edge).intersect(ui.clip_rect()));
-        let result = body(&mut content);
+        let result = body(&mut slot, &mut content);
         if self.resizable && !maximized {
             self.resize_handles(ui, bounds);
         }
         result
     }
 
-    fn header(&self, ui: &Ui, area: Rect, t: &Theme, maximized: bool) {
+    /// Returns the part of the header that is free of the mark and the buttons.
+    fn header(&self, ui: &Ui, area: Rect, t: &Theme, maximized: bool, has_title: bool) -> Rect {
         let s = self.style;
         let center = area.left_center();
         let logo = Rect::from_center_size(
@@ -95,12 +110,14 @@ impl<'a> WindowFrame<'a> {
         };
         let minimize = button(if self.resizable { 2. } else { 1. });
         let at = logo.right_center() + vec2(s.title_gap, 0.);
-        text(self.title)
-            .size(s.title_size)
-            .weight(s.weight)
-            .color(t.text)
-            .width((minimize.left() - at.x - s.edge).max(0.))
-            .at(ui.painter(), at, Align2::LEFT_CENTER);
+        if has_title {
+            text(self.title)
+                .size(s.title_size)
+                .weight(s.weight)
+                .color(t.text)
+                .width((minimize.left() - at.x - s.edge).max(0.))
+                .at(ui.painter(), at, Align2::LEFT_CENTER);
+        }
         let mut title = area;
         title.set_right(minimize.left());
         // Bare senses, here and on the edges: invisible areas must not become Tab stops.
@@ -139,6 +156,7 @@ impl<'a> WindowFrame<'a> {
         ) {
             ui.ctx().send_viewport_cmd(ViewportCommand::Close);
         }
+        title.with_min_x(at.x.min(title.right()))
     }
 
     fn maximize(&self, ui: &Ui, r: Rect, t: &Theme, maximized: bool) {

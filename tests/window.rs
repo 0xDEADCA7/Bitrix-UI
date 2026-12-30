@@ -165,3 +165,80 @@ fn tab_key_visits_only_the_three_buttons() {
     let unique: HashSet<_> = stops.into_iter().collect();
     assert_eq!(unique.len(), 3);
 }
+
+/// Draws two tabs in the header. Returns the texts, the commands and whether the tabs changed.
+fn header(
+    ctx: &Context,
+    width: f32,
+    events: Vec<Event>,
+    page: &mut usize,
+) -> (Vec<String>, Vec<ViewportCommand>, bool) {
+    let input = RawInput {
+        screen_rect: Some(rect(0., 0., width, H)),
+        events,
+        ..Default::default()
+    };
+    let mut is_changed = false;
+    let mut output = ctx.run_ui(input, |ui| {
+        let tabs = [Tab::new(0, "Library"), Tab::new(1, "Downloads").count(2)];
+        WindowFrame::new("Bitrix").show_with_header(ui, |header, ui| {
+            let bar = Tabs::new("pages", &tabs, page).variant(TabVariant::Plain);
+            is_changed = header.add(bar).changed();
+            assert_eq!(ui.max_rect().top(), 56.);
+        });
+    });
+    output.textures_delta.clear();
+    let texts = output.shapes.iter().filter_map(|shape| match &shape.shape {
+        Shape::Text(text) => Some(text.galley.text().to_owned()),
+        _ => None,
+    });
+    let commands = output.viewport_output[&ViewportId::ROOT].commands.clone();
+    (texts.collect(), commands, is_changed)
+}
+
+fn press(x: f32, y: f32) -> [Vec<Event>; 2] {
+    let pos = pos2(x, y);
+    [true, false].map(|pressed| {
+        vec![
+            Event::PointerMoved(pos),
+            Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            },
+        ]
+    })
+}
+
+#[test]
+fn header_tabs_replace_the_title_and_do_not_move_the_window() {
+    let ctx = Context::default();
+    let mut page = 0;
+    header(&ctx, W, vec![], &mut page);
+    let (texts, ..) = header(&ctx, W, vec![], &mut page);
+    assert_eq!(texts, ["Library", "Downloads  2"]);
+    for events in press(150., ROW) {
+        let (_, commands, _) = header(&ctx, W, events, &mut page);
+        assert!(commands.is_empty());
+    }
+    assert_eq!(page, 1);
+}
+
+#[test]
+fn header_tabs_fold_into_a_menu_without_room() {
+    const NARROW: f32 = 300.;
+    let ctx = Context::default();
+    let mut page = 0;
+    header(&ctx, NARROW, vec![], &mut page);
+    let (texts, ..) = header(&ctx, NARROW, vec![], &mut page);
+    assert_eq!(texts, ["Library"]);
+    // The first click opens the list, the second one takes its last row.
+    let mut changes = 0;
+    for [down, up] in [press(80., ROW), press(120., 117.)] {
+        for events in [down, up, vec![]] {
+            changes += usize::from(header(&ctx, NARROW, events, &mut page).2);
+        }
+    }
+    assert_eq!((page, changes), (1, 1));
+}
