@@ -1,5 +1,6 @@
 use crate::paint::{chevron, plate};
 use crate::{Effects, Icon, Theme, Tokens, hit, icon, text};
+use egui::accesskit::Action;
 use egui::{Align2, Frame, Key, Popup, Rect, Sense, Stroke, Ui, vec2};
 
 /// Space between the edge of the popup and its rows.
@@ -95,12 +96,28 @@ impl DropdownStyle {
         };
         let t = Tokens::current(ui);
         let button = hit(ui, ("dropdown", key), r, label, true);
+        let popup = Popup::from_toggle_button_response(&button);
+        let mut open = popup.is_open();
+        // A screen reader does not press a combo box, it asks to expand or to collapse it.
+        let action = if open {
+            Action::Collapse
+        } else {
+            Action::Expand
+        };
+        if ui.input(|i| i.has_accesskit_action_request(button.id, action)) {
+            Popup::toggle_id(ui.ctx(), popup.get_id());
+            open = !open;
+        }
         ui.ctx().accesskit_node_builder(button.id, |node| {
             node.set_role(egui::accesskit::Role::ComboBox);
             node.set_value(*current);
+            node.set_expanded(open);
+            node.add_action(if open {
+                Action::Collapse
+            } else {
+                Action::Expand
+            });
         });
-        let popup = Popup::from_toggle_button_response(&button);
-        let open = popup.is_open();
         let mut next = *selected;
         plate(ui, &button, self.radius, self.fill.unwrap_or(t.surface));
         text(current)
