@@ -67,7 +67,7 @@ pub fn button_with_id(
 ) -> Response {
     let resp = hit(ui, ("btn", key), r, label, kind != Kind::Off);
     let theme = Theme::current(ui.ctx());
-    let t = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
+    let t = Tokens::current(ui);
     let (base, fill, ink) = match kind {
         Kind::Main => (&theme.primary, t.accent, t.background),
         Kind::Alt => (&theme.secondary, t.surface, t.ink),
@@ -110,7 +110,7 @@ pub fn icon_button_with_id(
     fill: Color32,
     ink: Color32,
 ) -> Response {
-    let tokens = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
+    let tokens = Tokens::current(ui);
     let resp = hit(ui, ("icon", key), r, label, true);
     if fill == tokens.background {
         let effects = Effects::current(ui.ctx());
@@ -162,7 +162,7 @@ pub fn scroll_style(ui: &mut Ui) {
 }
 
 pub fn row(ui: &Ui, r: Rect) {
-    let fill = Tokens::from_theme(&crate::Theme::current(ui.ctx())).surface;
+    let fill = Tokens::current(ui).surface;
     ui.painter()
         .rect_filled(r, CornerRadius::same(ROW_RADIUS), fill);
 }
@@ -216,7 +216,7 @@ pub fn switch_in(
     label: &str,
     style: SwitchStyle,
 ) -> Response {
-    let tokens = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
+    let tokens = Tokens::current(ui);
     let resp = ui.interact(
         r.expand(style.hit_padding.max(0.0)),
         ui.make_persistent_id(("sw", key)),
@@ -268,7 +268,7 @@ pub fn choice(
     options: [&str; 2],
     widths: [f32; 2],
 ) -> bool {
-    let tokens = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
+    let tokens = Tokens::current(ui);
     let pad = SEGMENT_INSET as f32;
     let (w, h) = (widths[0] + widths[1] + pad * 2.0, SEGMENT_HEIGHT);
     let r = Rect::from_min_size(right_center - vec2(w, h / 2.0), vec2(w, h));

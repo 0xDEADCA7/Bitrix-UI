@@ -103,7 +103,7 @@ impl Control {
 
     /// Tokens, then accent, ink and fill after the overrides and the disabled state.
     fn colors(self, ui: &Ui) -> (Tokens, Color32, Color32, Color32) {
-        let t = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
+        let t = Tokens::current(ui);
         let mut accent = self.style.accent.unwrap_or(t.accent);
         let mut ink = self.style.ink.unwrap_or(t.ink);
         let fill = self.style.fill.unwrap_or(t.border);

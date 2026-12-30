@@ -49,7 +49,7 @@ pub(crate) fn focus_rect(ui: &Ui, resp: &Response, r: Rect, radius: u8) {
                 effects.focus_width.clamp(0.0, 12.0),
                 effects
                     .focus_color
-                    .unwrap_or_else(|| Tokens::from_theme(&crate::Theme::current(ui.ctx())).ink),
+                    .unwrap_or_else(|| Tokens::current(ui).ink),
             ),
             StrokeKind::Middle,
         );

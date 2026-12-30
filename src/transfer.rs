@@ -113,7 +113,7 @@ pub fn progress_in(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, area: R
     if k <= 0.0 || !ui.is_rect_visible(r) {
         return;
     }
-    let tokens = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
+    let tokens = Tokens::current(ui);
     let p = ui.painter();
     let gap = 2.0 * k;
     let part = crate::fraction(part);
@@ -196,7 +196,7 @@ pub fn waiting_in(ui: &Ui, area: Rect, label: &str) {
         return;
     }
     announce(ui, r, label);
-    let tokens = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
+    let tokens = Tokens::current(ui);
     let p = ui.painter();
     p.rect_filled(r, CornerRadius::same(36) * k, tokens.surface);
     let t = Pulse::visible(ui).map_or(0.5, |pulse| {
@@ -227,7 +227,7 @@ pub fn done_in(ui: &Ui, area: Rect, label: &str) {
         return;
     }
     announce(ui, r, label);
-    let tokens = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
+    let tokens = Tokens::current(ui);
     let p = ui.painter();
     p.rect_filled(r, CornerRadius::same(36) * k, tokens.accent);
     icon(
@@ -255,7 +255,7 @@ pub fn failed_in(ui: &Ui, area: Rect, title: &str, message: &str) {
         return;
     }
     announce(ui, r, &format!("{title} {message}"));
-    let tokens = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
+    let tokens = Tokens::current(ui);
     let p = ui.painter();
     p.rect_filled(r, CornerRadius::same(36) * k, tokens.surface);
     text(title)

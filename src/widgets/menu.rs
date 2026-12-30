@@ -51,7 +51,7 @@ impl<'a> Menu<'a> {
             (false, true) => Popup::context_menu(owner),
             (false, false) => Popup::context_menu(owner).anchor(owner.rect),
         };
-        let t = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
+        let t = Tokens::current(ui);
         let mut chosen = None;
         popup
             .frame(self.style.popup_frame(t))

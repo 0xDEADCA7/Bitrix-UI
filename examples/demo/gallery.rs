@@ -251,13 +251,9 @@ impl Gallery {
         const PICK: f32 = 148.;
         const VOICE: f32 = 80.;
         const SWITCH: f32 = 44.;
-        let style = DropdownStyle {
-            fill: Some(Tokens::current(ui).surface),
-            ..Default::default()
-        };
         let place = Setting::new("Язык").control(PICK).show(ui);
         let language = &mut self.language;
-        style.show(ui, "language", place, "Язык", &LANGUAGES, language);
+        dropdown(ui, "language", place, "Язык", &LANGUAGES, language);
 
         let row = Setting::new("Голоса").control(2. * VOICE);
         let edge = row.show(ui).right_center();

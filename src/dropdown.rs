@@ -93,7 +93,7 @@ impl DropdownStyle {
         let Some(current) = options.get(*selected) else {
             return false;
         };
-        let t = Tokens::from_theme(&crate::Theme::current(ui.ctx()));
+        let t = Tokens::current(ui);
         let button = hit(ui, ("dropdown", key), r, label, true);
         ui.ctx().accesskit_node_builder(button.id, |node| {
             node.set_role(egui::accesskit::Role::ComboBox);
