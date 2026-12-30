@@ -1,5 +1,5 @@
-use super::Tokens;
-use crate::{GAP, Metrics, Text, text};
+use super::{Tokens, WidgetStyle};
+use crate::{GAP, Text, text};
 use egui::{
     Align2, Frame, Margin, Pos2, Rect, Role, Sense, Ui, WidgetInfo, epaint::MarginF32, pos2, vec2,
 };
@@ -60,6 +60,7 @@ impl<'a> Caption<'a> {
 #[must_use]
 pub struct Card {
     rows: bool,
+    style: WidgetStyle,
 }
 impl Card {
     pub fn new() -> Self {
@@ -70,10 +71,17 @@ impl Card {
         self.rows = true;
         self
     }
+    /// The card grows with its content, so `WidgetStyle::height` is its least height.
+    pub fn style(mut self, style: WidgetStyle) -> Self {
+        self.style = style;
+        self
+    }
     pub fn show<R>(self, ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> R {
-        let t = Tokens::current(ui);
-        let m = Metrics::current(ui.ctx());
-        let mut margin = MarginF32::same(m.card_padding.min(ui.available_width() / 2.0));
+        let s = self.style.resolve(ui);
+        let (t, m) = (s.t, s.m);
+        let available = ui.available_width().max(0.0);
+        let width = s.width.unwrap_or(available).clamp(0.0, available);
+        let mut margin = MarginF32::same(m.card_padding.min(width / 2.0));
         if self.rows {
             (margin.top, margin.bottom) = (0.0, 0.0);
         }
@@ -87,7 +95,8 @@ impl Card {
             .corner_radius(m.card_radius)
             .inner_margin(Margin::from(margin))
             .show(ui, |ui| {
-                ui.set_min_width(ui.available_width());
+                ui.set_width((width - margin.sum().x).max(0.0));
+                ui.set_min_height((s.height.unwrap_or(0.0) - margin.sum().y).max(0.0));
                 if self.rows {
                     ui.spacing_mut().item_spacing.y = 0.0;
                 }
@@ -104,6 +113,7 @@ pub struct Setting<'a> {
     title: &'a str,
     note: &'a str,
     control: f32,
+    style: WidgetStyle,
 }
 impl<'a> Setting<'a> {
     pub fn new(title: &'a str) -> Self {
@@ -111,6 +121,7 @@ impl<'a> Setting<'a> {
             title,
             note: "",
             control: 0.0,
+            style: WidgetStyle::default(),
         }
     }
     /// Up to two lines under the title. They make the row taller.
@@ -123,17 +134,20 @@ impl<'a> Setting<'a> {
         self.control = width;
         self
     }
+    pub fn style(mut self, style: WidgetStyle) -> Self {
+        self.style = style;
+        self
+    }
     /// Returns the place of the control. It ends at the right edge of the row.
     pub fn show(self, ui: &mut Ui) -> Rect {
-        let t = Tokens::current(ui);
-        let m = Metrics::current(ui.ctx());
+        let s = self.style.resolve(ui);
+        let t = s.t;
         let height = if self.note.is_empty() {
-            m.row
+            s.m.row
         } else {
-            m.tall_row
+            s.m.tall_row
         };
-        let size = vec2(ui.available_width().max(0.0), height);
-        let (area, _) = ui.allocate_exact_size(size, Sense::hover());
+        let area = s.area(ui, height);
         let control = vec2(self.control.clamp(0.0, area.width()), t.height);
         let place = Align2::RIGHT_CENTER.anchor_size(area.right_center(), control);
 
