@@ -254,7 +254,7 @@ impl<'a> RateChart<'a> {
             bars,
             line: &[],
             slots: Self::SLOTS,
-            label: "Rate",
+            label: "Скорость",
             style: WidgetStyle::default(),
         }
     }
