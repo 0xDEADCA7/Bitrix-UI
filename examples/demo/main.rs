@@ -47,6 +47,7 @@ impl Demo {
             Tab::new(1, "Процесс"),
             Tab::new(2, "Каталог"),
             Tab::new(3, "Полка"),
+            Tab::new(4, "Форма"),
         ];
         ui.add(Tabs::new("page", &tabs, &mut self.tab));
         ui.add_space(t.gap);
@@ -57,6 +58,7 @@ impl Demo {
                 0 => self.gallery.signal(ui),
                 1 => self.gallery.process(ui),
                 3 => self.gallery.shelf(ui),
+                4 => self.gallery.form(ui),
                 _ => self.catalog(ui),
             });
     }

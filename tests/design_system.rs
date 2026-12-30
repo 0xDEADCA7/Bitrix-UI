@@ -56,6 +56,11 @@ fn style_tables_match_defaults() {
             banner,
             banner_radius,
             frame,
+            card_radius,
+            card_padding,
+            row,
+            tall_row,
+            drop_zone,
         }),
         defaults!(Motion {
             hover,
@@ -274,6 +279,10 @@ fn every_component_has_a_section() {
         "Filmstrip",
         "ListItem",
         "Menu",
+        "Card",
+        "Setting",
+        "DropZone",
+        "TileProgress",
     ] {
         assert!(headings.contains(name), "{name}");
     }

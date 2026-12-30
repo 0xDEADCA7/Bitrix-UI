@@ -275,6 +275,13 @@ pub struct Metrics {
     pub banner_radius: u8,
     /// Height of a picture in a `Filmstrip`.
     pub frame: f32,
+    pub card_radius: u8,
+    pub card_padding: f32,
+    /// Height of a `Setting` without a note.
+    pub row: f32,
+    /// Height of a `Setting` with a note.
+    pub tall_row: f32,
+    pub drop_zone: f32,
 }
 
 impl Default for Metrics {
@@ -301,6 +308,11 @@ impl Default for Metrics {
             banner: 240.,
             banner_radius: 28,
             frame: 64.,
+            card_radius: 28,
+            card_padding: crate::X,
+            row: 56.,
+            tall_row: 72.,
+            drop_zone: 108.,
         }
     }
 }

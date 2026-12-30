@@ -23,6 +23,9 @@ pub const NEW: &[&str] = &[
     "Filmstrip",
     "ListItem",
     "Menu",
+    "DropZone",
+    "TileProgress",
+    "Card",
 ];
 const WEEK: usize = 7;
 const WEEKS: usize = 26;
@@ -34,6 +37,8 @@ const STEPS: [&str; 3] = ["Выбор", "Передача", "Готово"];
 const HOLD: Duration = Duration::from_secs(1);
 const ALBUMS: [&str; 3] = ["Тихий океан", "Ночной город", "Северный ветер"];
 const ACTIONS: [&str; 3] = ["Слушать", "В избранное", "Открыть папку"];
+const LANGUAGES: [&str; 3] = ["Русский", "English", "Deutsch"];
+const VOICES: [&str; 2] = ["Обычные", "Живые"];
 const FRAMES: usize = 7;
 const PICTURE: [usize; 2] = [320, 240];
 
@@ -50,6 +55,9 @@ pub struct Gallery {
     activity: [usize; WEEK * WEEKS],
     album: usize,
     frame: usize,
+    language: usize,
+    lively: bool,
+    subtitles: bool,
     picture: Option<TextureHandle>,
     /// Show the menu at once, for a screenshot.
     pub open_menu: bool,
@@ -79,6 +87,9 @@ impl Default for Gallery {
             }),
             album: 0,
             frame: 1,
+            language: 0,
+            lively: false,
+            subtitles: true,
             picture: None,
             open_menu: false,
         };
@@ -218,8 +229,43 @@ impl Gallery {
                     self.toasts.push(ACTIONS[action], Duration::from_secs(3));
                 }
             }
+            "DropZone" => {
+                let zone = DropZone::new(name, "Перетащите сюда видео или аудио");
+                if ui.add(zone.note("или нажмите, чтобы выбрать")).clicked() {
+                    self.toasts.push("Файлы добавлены", Duration::from_secs(3));
+                }
+            }
+            "TileProgress" => {
+                let known = TileProgress::new("known", Some(self.progress));
+                ui.add(known.label("Загрузка"));
+                ui.add(TileProgress::new("unknown", None).label("Подготовка"));
+            }
+            "Card" => {
+                Card::new().rows().show(ui, |ui| self.settings(ui));
+            }
             _ => unreachable!(),
         }
+    }
+
+    fn settings(&mut self, ui: &mut Ui) {
+        const PICK: f32 = 148.;
+        const VOICE: f32 = 80.;
+        const SWITCH: f32 = 44.;
+        let style = DropdownStyle {
+            fill: Some(Tokens::current(ui).surface),
+            ..Default::default()
+        };
+        let place = Setting::new("Язык").control(PICK).show(ui);
+        let language = &mut self.language;
+        style.show(ui, "language", place, "Язык", &LANGUAGES, language);
+
+        let row = Setting::new("Голоса").control(2. * VOICE);
+        let edge = row.show(ui).right_center();
+        choice(ui, edge, &mut self.lively, "Голоса", VOICES, [VOICE; 2]);
+
+        let row = Setting::new("Субтитры").note("Файл появится рядом с видео");
+        let edge = row.control(SWITCH).show(ui).right_center();
+        switch(ui, edge, &mut self.subtitles, "Субтитры");
     }
 
     pub fn signal(&mut self, ui: &mut Ui) {
@@ -281,6 +327,20 @@ impl Gallery {
         for name in ["Banner", "Poster", "ListItem", "Menu", "ToastStack"] {
             self.component(ui, name);
         }
+    }
+    pub fn form(&mut self, ui: &mut Ui) {
+        self.component(ui, "DropZone");
+        self.component(ui, "Card");
+        Card::new().show(ui, |ui| {
+            let percent = format!("{:.0}%", self.progress * 100.);
+            caption(ui, "Тихий океан.mp4", &percent);
+            self.component(ui, "TileProgress");
+            ui.horizontal(|ui| {
+                for label in ["Остановить", "Открыть папку"] {
+                    ui.add(Field::new(label).fit().button(label, Kind::Alt));
+                }
+            });
+        });
     }
     pub fn grid(&mut self, ui: &mut Ui) {
         caption(ui, "Активность", "26 недель");

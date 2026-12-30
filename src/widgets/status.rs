@@ -1,4 +1,7 @@
-use super::{WidgetStyle, visual::track};
+use super::{
+    WidgetStyle,
+    visual::{reading, track},
+};
 use crate::{Icon, Theme, fraction, icon, text, theme::duration};
 use egui::{
     Align2, Color32, Id, Mesh, Rect, Response, Role, Sense, Stroke, Ui, Widget, WidgetInfo, pos2,
@@ -249,5 +252,90 @@ impl ToastStack {
             }
             true
         });
+    }
+}
+
+/// Phase between neighboring tiles of a running wave, radians.
+const WAVE_STEP: f32 = 0.35;
+/// The wave is slow, so half of the usual frame rate is enough.
+const WAVE_FRAME: Duration = Duration::from_millis(33);
+
+/// A task in one line of tiles. Without a known share a wave runs along them.
+#[must_use]
+pub struct TileProgress<'a> {
+    key: Id,
+    part: Option<f32>,
+    label: &'a str,
+    style: WidgetStyle,
+}
+impl<'a> TileProgress<'a> {
+    pub fn new(key: impl Hash + Debug, part: Option<f32>) -> Self {
+        Self {
+            key: Id::unique(key),
+            part: part.map(fraction),
+            label: "",
+            style: WidgetStyle::default(),
+        }
+    }
+    /// The name of the task for a screen reader.
+    pub fn label(mut self, label: &'a str) -> Self {
+        self.label = label;
+        self
+    }
+    pub fn style(mut self, style: WidgetStyle) -> Self {
+        self.style = style;
+        self
+    }
+}
+impl Widget for TileProgress<'_> {
+    fn ui(self, ui: &mut Ui) -> Response {
+        let s = self.style.resolve(ui);
+        let area = s.area(ui, s.m.cell);
+        let id = ui.make_persistent_id(("tiles", self.key));
+        let r = ui.interact(area, id, Sense::hover());
+        r.widget_info(|| {
+            let role = Role::ProgressIndicator;
+            let mut info = match self.part {
+                Some(part) => reading(ui, role, part),
+                None => WidgetInfo::labeled(role, ui.is_enabled(), ""),
+            };
+            let words = [self.label, info.label.as_deref().unwrap_or_default()];
+            info.label = Some(words.join(" ").trim().to_owned());
+            info
+        });
+        if !ui.is_rect_visible(area) || !area.is_positive() {
+            return r;
+        }
+        let gap = s.m.cell_gap.max(0.);
+        let count = ((area.width() + gap) / (s.m.cell + gap).max(1.)).floor();
+        let count = count.max(1.);
+        let step = (area.width() + gap) / count;
+        let tile = vec2((step - gap).max(0.), area.height());
+
+        let part = self.part.map(|part| s.animate(ui, id, part));
+        let depth = fraction(crate::Effects::current(ui.ctx()).pulse_depth);
+        let speed = Theme::current(ui.ctx()).motion.pulse;
+        let runs = s.seconds > 0. && speed.is_finite() && speed != 0. && depth > 0.;
+        let phase = if part.is_none() && runs {
+            ui.ctx().request_repaint_after(WAVE_FRAME);
+            (ui.input(|i| i.time) * speed % std::f64::consts::TAU) as f32
+        } else {
+            0.
+        };
+        for i in 0..count as usize {
+            let place = i as f32;
+            let light = match part {
+                Some(part) => fraction(part * count - place),
+                // The cube makes the crest narrow.
+                None => ((phase - place * WAVE_STEP).sin() * 0.5 * depth + 0.5).powi(3),
+            };
+            let corner = area.min + vec2(place * step, 0.);
+            ui.painter().rect_filled(
+                Rect::from_min_size(corner, tile),
+                s.m.cell_radius,
+                s.t.border.lerp_to_gamma(s.t.accent, light),
+            );
+        }
+        r
     }
 }

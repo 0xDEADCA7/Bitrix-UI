@@ -50,7 +50,7 @@ impl eframe::App for Capture {
             return;
         }
         let i = self.index.load(Ordering::Acquire);
-        let pages = ["Signal", "Process", "Catalog", "Shelf"];
+        let pages = ["Signal", "Process", "Catalog", "Shelf", "Form"];
         let Some(&name) = legacy::NAMES
             .iter()
             .chain(gallery::NEW)

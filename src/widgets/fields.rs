@@ -3,6 +3,10 @@ use crate::{ButtonStyle, Control, ControlStyle, Icon, Kind, button_with_id, focu
 use egui::{Align2, Id, Key, Response, Role, Stroke, StrokeKind, Ui, Widget, WidgetInfo, vec2};
 use std::{fmt::Debug, hash::Hash, ops::RangeInclusive};
 
+const BUTTON_WEIGHT: f32 = 600.0;
+/// Space on each side of the label of a button that fits its words.
+const BUTTON_PADDING: f32 = 16.0;
+
 /// Flow layout adapter. It delegates to the same renderers as the rectangle API.
 #[derive(Clone, Copy)]
 #[must_use]
@@ -10,6 +14,7 @@ pub struct Field {
     key: Id,
     width: Option<f32>,
     height: Option<f32>,
+    fit: bool,
     style: Option<ControlStyle>,
 }
 impl Field {
@@ -18,6 +23,7 @@ impl Field {
             key: Id::unique(key),
             width: None,
             height: None,
+            fit: false,
             style: None,
         }
     }
@@ -27,6 +33,11 @@ impl Field {
     }
     pub fn height(mut self, height: f32) -> Self {
         self.height = Some(height);
+        self
+    }
+    /// Make a button as wide as its label. For several buttons in `ui.horizontal`.
+    pub fn fit(mut self) -> Self {
+        self.fit = true;
         self
     }
     pub fn style(mut self, style: ControlStyle) -> Self {
@@ -65,13 +76,29 @@ impl Field {
         value: &'a mut String,
         password: bool,
     ) -> impl Widget + 'a {
-        move |ui: &mut Ui| self.bind(ui).text_field(ui, hint, value, password)
+        move |ui: &mut Ui| {
+            let t = Tokens::current(ui);
+            let mut style = self.style.unwrap_or_else(|| t.control_style());
+            style.fill = style.fill.or(Some(t.surface));
+            self.style(style)
+                .bind(ui)
+                .text_field(ui, hint, value, password)
+        }
     }
     pub fn button(self, label: &str, kind: Kind) -> impl Widget + '_ {
         move |ui: &mut Ui| {
             let t = Tokens::current(ui);
-            let area = reserve(ui, self.width, self.height.unwrap_or(t.height));
             let s = self.style.unwrap_or_else(|| t.control_style());
+            let words = || {
+                let label = text(label).size(s.size).weight(BUTTON_WEIGHT);
+                label.width(f32::INFINITY).measure(ui.painter()).x
+            };
+            let width = if self.fit {
+                Some((words() + 2.0 * BUTTON_PADDING).ceil())
+            } else {
+                self.width
+            };
+            let area = reserve(ui, width, self.height.unwrap_or(t.height));
             let (fill, ink) = match kind {
                 Kind::Main => (s.accent.unwrap_or(t.accent), t.background),
                 Kind::Alt => (t.surface, s.ink.unwrap_or(t.ink)),

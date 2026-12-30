@@ -16,6 +16,7 @@ The [egui Widget contract](https://docs.rs/egui/latest/egui/widgets/trait.Widget
 | [tabs](src/widgets/tabs.rs) | Shared rendering, focus and selection for keyed and indexed tabs |
 | [avatar](src/widgets/avatar.rs) | Texture cropping, grapheme-aware initials and illustrated identities |
 | [media](src/widgets/media.rs), [menu](src/widgets/menu.rs) | Catalog covers, banners, side list rows and their action menu |
+| [card](src/widgets/card.rs), [drop](src/widgets/drop.rs) | Screen blocks, rows of settings and a place for files |
 | [collection](src/widgets/collection.rs), [table](src/widgets/table.rs) | Virtualized rows, typed columns, header interactions and feedback |
 | [directory](playground/src/directory.rs) | An application example with its own data, state and responsive layout |
 
