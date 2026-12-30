@@ -76,6 +76,10 @@ impl DropdownStyle {
         };
         let theme = Theme::current(ui.ctx());
         let button = hit(ui, ("dropdown", key), r, label, true);
+        ui.ctx().accesskit_node_builder(button.id, |node| {
+            node.set_role(egui::accesskit::Role::ComboBox);
+            node.set_value(*current);
+        });
         let popup = Popup::from_toggle_button_response(&button);
         let open = popup.is_open();
         let mut next = *selected;

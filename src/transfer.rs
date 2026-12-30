@@ -1,5 +1,7 @@
-use crate::{Effects, FULL, Icon, Theme, Tokens, X, icon, rect, square, text};
-use egui::{Align2, CornerRadius, Painter, Rect, Stroke, StrokeKind, Ui, vec2};
+use crate::{Effects, FULL, Icon, Theme, Tokens, X, controls::reading, icon, rect, square, text};
+use egui::{
+    Align2, CornerRadius, Painter, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, vec2,
+};
 pub fn pin_cells(p: &Painter, y: f32, digits: &str, active: bool) {
     PinStyle::default().paint(p, rect(X, y, FULL, 58.0), digits, active)
 }
@@ -67,6 +69,13 @@ impl PinStyle {
     }
 }
 
+/// Экраны передачи не имеют ключа, поэтому узел для диктора отличает их место.
+fn announce(ui: &Ui, area: Rect, words: &str) {
+    let id = ui.make_persistent_id(("transfer", area.min.x.to_bits(), area.min.y.to_bits()));
+    ui.interact(area, id, Sense::hover())
+        .widget_info(|| WidgetInfo::labeled(Role::Status, ui.is_enabled(), words));
+}
+
 /// Сколько плиток в стороне мозаики и просвет между ними.
 const TILES: usize = 12;
 fn panel(area: Rect) -> (Rect, f32) {
@@ -106,13 +115,18 @@ pub fn progress_in(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, area: R
     let p = ui.painter();
     let gap = 2.0 * k;
     let part = crate::fraction(part);
-    let t = Effects::current(ui.ctx()).progress.value(
-        ui.ctx(),
-        ui.make_persistent_id(("progress", key)),
-        part,
-        theme.motion.progress,
-    );
+    let id = ui.make_persistent_id(("progress", key));
+    let motion = theme.motion.progress;
+    let t = Effects::current(ui.ctx())
+        .progress
+        .value(ui.ctx(), id, part, motion);
     let label = format!("{}%", (part * 100.0).floor() as u32);
+    ui.interact(r, id, Sense::hover())
+        .widget_info(|| WidgetInfo {
+            // The same rounding as on the screen: 99.6% is not finished yet.
+            label: Some(label.clone()),
+            ..reading(ui, Role::ProgressIndicator, part)
+        });
     let (digits, _) = text(&label)
         .size(120.0 * k)
         .width(r.width())
@@ -179,6 +193,7 @@ pub fn waiting_in(ui: &Ui, area: Rect, label: &str) {
     if k <= 0.0 || !ui.is_rect_visible(r) {
         return;
     }
+    announce(ui, r, label);
     let theme = Theme::current(ui.ctx());
     let p = ui.painter();
     p.rect_filled(r, CornerRadius::same(36) * k, theme.surface);
@@ -216,6 +231,7 @@ pub fn done_in(ui: &Ui, area: Rect, label: &str) {
     if k <= 0.0 || !ui.is_rect_visible(r) {
         return;
     }
+    announce(ui, r, label);
     let theme = Theme::current(ui.ctx());
     let p = ui.painter();
     p.rect_filled(r, CornerRadius::same(36) * k, theme.text);
@@ -243,6 +259,7 @@ pub fn failed_in(ui: &Ui, area: Rect, title: &str, message: &str) {
     if k <= 0.0 || !ui.is_rect_visible(r) {
         return;
     }
+    announce(ui, r, &format!("{title} {message}"));
     let theme = Theme::current(ui.ctx());
     let p = ui.painter();
     p.rect_filled(r, CornerRadius::same(36) * k, theme.surface);

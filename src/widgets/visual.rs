@@ -1,7 +1,7 @@
 use super::{Tokens, reserve};
-pub(super) use crate::controls::pointer;
+pub(super) use crate::controls::{pointer, reading};
 use crate::{Easing, Effects, Metrics, Theme, fraction, theme::duration};
-use egui::{Color32, Id, Key, Rect, Response, Role, Sense, Stroke, Ui, Vec2, WidgetInfo, vec2};
+use egui::{Color32, Id, Key, Rect, Response, Sense, Stroke, Ui, Vec2, vec2};
 
 /// Local overrides, resolved against the nearest Tokens scope and the context theme.
 #[derive(Clone, Copy, Default, Debug)]
@@ -129,14 +129,6 @@ pub(super) fn adjust(ui: &Ui, r: &Response, part: f32) -> Option<f32> {
             None
         }
     })
-}
-
-/// What a screen reader announces for a read-only share of a whole.
-pub(super) fn reading(ui: &Ui, role: Role, part: f32) -> WidgetInfo {
-    WidgetInfo {
-        value: Some(f64::from(part)),
-        ..WidgetInfo::labeled(role, ui.is_enabled(), format!("{:.0}%", part * 100.))
-    }
 }
 
 pub(super) fn arc(ui: &Ui, r: Rect, angles: std::ops::RangeInclusive<f32>, stroke: Stroke) {

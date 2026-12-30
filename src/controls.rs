@@ -363,6 +363,10 @@ impl Control {
     pub fn progress_bar(self, ui: &Ui, part: f32) {
         let (theme, accent, _, fill) = self.colors(ui);
         let r = self.area;
+        let id = self.id(ui, "bar");
+        let part = fraction(part);
+        ui.interact(r, id, Sense::hover())
+            .widget_info(|| reading(ui, Role::ProgressIndicator, part));
         if !ui.is_rect_visible(r) || !r.is_positive() {
             return;
         }
@@ -370,12 +374,7 @@ impl Control {
             .style
             .easing
             .unwrap_or_else(|| Effects::current(ui.ctx()).progress)
-            .value(
-                ui.ctx(),
-                self.id(ui, "bar"),
-                fraction(part),
-                self.duration(theme.motion.progress),
-            );
+            .value(ui.ctx(), id, part, self.duration(theme.motion.progress));
         ui.painter().rect_filled(r, self.style.radius, fill);
         if t > 0.0 {
             ui.painter().rect_filled(
@@ -449,6 +448,14 @@ pub(crate) fn selection(ui: &Ui, cells: &[Response]) -> Option<usize> {
 pub(crate) fn pointer(ui: &Ui, r: &Response) -> Option<egui::Pos2> {
     let primary = ui.input(|i| i.pointer.primary_down() || i.pointer.primary_released());
     r.interact_pointer_pos().filter(|_| primary)
+}
+
+/// What a screen reader announces for a read-only share of a whole.
+pub(crate) fn reading(ui: &Ui, role: Role, part: f32) -> WidgetInfo {
+    WidgetInfo {
+        value: Some(f64::from(part)),
+        ..WidgetInfo::labeled(role, ui.is_enabled(), format!("{:.0}%", part * 100.))
+    }
 }
 
 pub(crate) fn capture_arrows(ui: &Ui, id: Id) {
