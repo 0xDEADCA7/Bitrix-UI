@@ -77,6 +77,7 @@ impl Widget for Waveform<'_> {
 pub struct Spectrum<'a> {
     key: Id,
     levels: &'a [f32],
+    label: &'a str,
     style: WidgetStyle,
 }
 impl<'a> Spectrum<'a> {
@@ -84,8 +85,14 @@ impl<'a> Spectrum<'a> {
         Self {
             key: Id::unique(key),
             levels,
+            label: "",
             style: WidgetStyle::default(),
         }
+    }
+    /// Accessible name, supplied by the host in the interface language.
+    pub fn label(mut self, label: &'a str) -> Self {
+        self.label = label;
+        self
     }
     pub fn style(mut self, style: WidgetStyle) -> Self {
         self.style = style;
@@ -98,6 +105,7 @@ impl Widget for Spectrum<'_> {
         let area = s.area(ui, s.m.chart);
         let id = ui.make_persistent_id(("spectrum", self.key));
         let r = ui.interact(area, id, Sense::hover());
+        r.widget_info(|| WidgetInfo::labeled(Role::Image, ui.is_enabled(), self.label));
         if ui.is_rect_visible(area) {
             let count = capacity(area, s).min(self.levels.len());
             bars(area, s, self.levels, count, |index, mut bar, level| {

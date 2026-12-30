@@ -29,6 +29,7 @@ pub struct ActivityGrid<'a> {
     gap: Option<f32>,
     colors: &'a [Color32],
     labels: &'a [&'a str],
+    label: &'a str,
     style: WidgetStyle,
 }
 impl<'a> ActivityGrid<'a> {
@@ -42,6 +43,7 @@ impl<'a> ActivityGrid<'a> {
             gap: None,
             colors: &[],
             labels: &[],
+            label: "",
             style: WidgetStyle::default(),
         }
     }
@@ -64,6 +66,11 @@ impl<'a> ActivityGrid<'a> {
         self.labels = labels;
         self
     }
+    /// Accessible name, supplied by the host in the interface language.
+    pub fn label(mut self, label: &'a str) -> Self {
+        self.label = label;
+        self
+    }
     pub fn style(mut self, style: WidgetStyle) -> Self {
         self.style = style;
         self
@@ -79,6 +86,7 @@ impl Widget for ActivityGrid<'_> {
         let extent = |n: usize| (n as f32 * pitch - gap).max(0.);
         let area = reserve(ui, Some(extent(self.cols)), extent(self.rows));
         let r = ui.interact(area, id, Sense::hover());
+        r.widget_info(|| WidgetInfo::labeled(Role::Image, ui.is_enabled(), self.label));
         if !ui.is_rect_visible(area) || !area.is_positive() {
             return r;
         }
@@ -154,6 +162,7 @@ impl Widget for ActivityGrid<'_> {
 pub struct Sparkline<'a> {
     key: Id,
     values: &'a [f32],
+    label: &'a str,
     style: WidgetStyle,
 }
 impl<'a> Sparkline<'a> {
@@ -161,8 +170,14 @@ impl<'a> Sparkline<'a> {
         Self {
             key: Id::unique(key),
             values,
+            label: "",
             style: WidgetStyle::default(),
         }
+    }
+    /// Accessible name, supplied by the host in the interface language.
+    pub fn label(mut self, label: &'a str) -> Self {
+        self.label = label;
+        self
     }
     pub fn style(mut self, style: WidgetStyle) -> Self {
         self.style = style;
@@ -175,6 +190,7 @@ impl Widget for Sparkline<'_> {
         let area = s.area(ui, s.t.height);
         let id = ui.make_persistent_id(("spark", self.key));
         let r = ui.interact(area, id, Sense::hover());
+        r.widget_info(|| WidgetInfo::labeled(Role::Image, ui.is_enabled(), self.label));
         let bounds = area.shrink(s.m.stroke);
         if !ui.is_rect_visible(bounds) || !bounds.is_positive() || self.values.is_empty() {
             return r;
