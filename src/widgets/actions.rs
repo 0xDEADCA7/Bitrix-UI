@@ -7,11 +7,7 @@ use egui::{
     Align2, CursorIcon, Event, Id, Key, PointerButton, Rect, Response, Role, Sense, Ui, Widget,
     WidgetInfo, vec2,
 };
-use std::{
-    fmt::Debug,
-    hash::{DefaultHasher, Hash, Hasher},
-    time::Duration,
-};
+use std::{fmt::Debug, hash::Hash, time::Duration};
 
 /// Check Response::changed for completion. A normal click is not confirmation.
 #[must_use]
@@ -182,8 +178,9 @@ impl Widget for HoldButton<'_> {
 
 /// Drag a row to a new place or move it with the up/down arrows. The held row follows the
 /// pointer and the others give way. Items change order on release, without cloning.
-/// Changing the list of labels during a drag cancels the gesture. If records with identical
-/// labels can replace one another, include the queue revision in the list key.
+/// A label may change during a drag, for example to show progress. The gesture is cancelled
+/// when another row takes the place of the held one or the number of rows changes. If new
+/// records can replace the old ones, include the queue revision in the list key.
 #[must_use]
 pub struct ReorderList<'a, T> {
     key: Id,
@@ -201,6 +198,23 @@ impl<'a, T: AsRef<str>> ReorderList<'a, T> {
     pub fn style(mut self, style: WidgetStyle) -> Self {
         self.style = style;
         self
+    }
+}
+
+/// The labels of the list in the last frame of a drag.
+#[derive(Clone)]
+struct Queue {
+    row: Id,
+    labels: Vec<Id>,
+}
+impl Queue {
+    /// Rows are identified by position. A new label is an update of the same row,
+    /// a label that belonged to another row means that the host has moved the rows.
+    fn keeps_row(&self, next: &Self, held: usize) -> bool {
+        let label = next.labels[held];
+        self.row == next.row
+            && self.labels.len() == next.labels.len()
+            && (self.labels[held] == label || !self.labels.contains(&label))
     }
 }
 
@@ -226,30 +240,26 @@ impl Held {
         let key = Id::unique("bitrix_ui.drag_order");
         if !ui.is_enabled() || !(r.is_pointer_button_down_on() || r.drag_stopped_by(primary)) {
             if r.clicked_by(primary) {
-                ui.data_mut(|d| d.remove::<u64>(key));
+                ui.data_mut(|d| d.remove::<Queue>(key));
             }
             return None;
         }
-        // Rows are identified by position. Discard a drag if the host changed the
-        // queue since the initial press, even if the new list is the same length.
-        let mut hash = DefaultHasher::new();
-        r.id.hash(&mut hash);
-        for item in items {
-            item.as_ref().hash(&mut hash);
-        }
-        let order = hash.finish();
+        let queue = Queue {
+            row: r.id,
+            labels: items.iter().map(|i| Id::unique(i.as_ref())).collect(),
+        };
         let pressed = ui.input(|i| i.pointer.primary_pressed());
-        let unchanged = ui.data_mut(|d| {
-            if pressed {
-                d.insert_temp(key, order);
-            }
-            let same = d.get_temp::<u64>(key) == Some(order);
-            if !same || r.drag_stopped() {
-                d.remove::<u64>(key);
+        let is_same_row = ui.data_mut(|d| {
+            let last = d.get_temp::<Queue>(key);
+            let same = pressed || last.is_some_and(|last| last.keeps_row(&queue, from));
+            if same && !r.drag_stopped() {
+                d.insert_temp(key, queue);
+            } else {
+                d.remove::<Queue>(key);
             }
             same
         });
-        if !unchanged || !(r.dragged_by(primary) || r.drag_stopped_by(primary)) {
+        if !is_same_row || !(r.dragged_by(primary) || r.drag_stopped_by(primary)) {
             return None;
         }
         let count = items.len();

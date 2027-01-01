@@ -147,6 +147,42 @@ fn refreshing_a_queue_cannot_move_a_different_record() {
     refresh_during_drag(|items| items.swap(0, 1));
 }
 
+/// Grab the second of four rows, change the labels frame by frame and drop it one row lower.
+fn relabel_during_drag(steps: &[[&str; 4]]) -> Vec<String> {
+    let ctx = Context::default();
+    let mut items = ["A 1%", "B 1%", "C 1%", "D 1%"].map(String::from);
+    let show = |events, items: &mut [String]| {
+        frame(&ctx, events, |ui| {
+            ui.add(ReorderList::new("order", items));
+        });
+    };
+    show(vec![], &mut items);
+    show(mouse(65., true), &mut items);
+    show(vec![Event::PointerMoved(pos2(60., 110.))], &mut items);
+    for labels in steps {
+        items = labels.map(String::from);
+        show(vec![], &mut items);
+    }
+    show(mouse(110., false), &mut items);
+    items.to_vec()
+}
+
+#[test]
+fn live_labels_do_not_cancel_a_drag() {
+    let items = relabel_during_drag(&[
+        ["A 2%", "B 1%", "C 1%", "D 1%"],
+        ["A 3%", "B 2%", "C 2%", "D 1%"],
+    ]);
+    assert_eq!(items, ["A 3%", "C 2%", "B 2%", "D 1%"]);
+}
+
+#[test]
+fn a_queue_that_moves_after_a_label_update_cancels_the_drag() {
+    let moved = ["B 2%", "A 2%", "C 2%", "D 1%"];
+    let items = relabel_during_drag(&[["A 2%", "B 2%", "C 2%", "D 1%"], moved]);
+    assert_eq!(items, moved);
+}
+
 fn disable_open_popup(open: Vec<Event>, pick: Vec<Event>, mut add: impl FnMut(&mut Ui, bool)) {
     let ctx = still();
     for events in [vec![], open, vec![], vec![]] {

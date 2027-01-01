@@ -550,7 +550,7 @@ fn trim(ui: &mut egui::Ui, part: &mut [f32; 2]) {
 
 #### ReorderList
 
-The order of a queue or priorities. Row 38, radius 14, gap 10, a handle of two lines on the left, text with a padding of 40. The grabbed row follows the pointer above the others, and its neighbors make room in 0.25 s. The order in the data changes on release, check `.changed()`. Items are `T: AsRef<str>`. Allowed row height 36–56, up to 12 rows.
+The order of a queue or priorities. Row 38, radius 14, gap 10, a handle of two lines on the left, text with a padding of 40. The grabbed row follows the pointer above the others, and its neighbors make room in 0.25 s. The order in the data changes on release, check `.changed()`. If another row takes the place of the grabbed one, the drag is cancelled. Items are `T: AsRef<str>`. Allowed row height 36–56, up to 12 rows.
 
 ```rust
 use bitrix_ui::*;
