@@ -15,6 +15,8 @@
 
 <a href="https://0xdeadca7.github.io/Bitrix-UI/">Playground</a> &nbsp;·&nbsp; <a href="GUIDE.md">Anleitung</a> &nbsp;·&nbsp; <a href="DESIGN_SYSTEM.md">Designsystem (Russisch)</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architektur</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Mitwirken</a>
 
+<a href="https://github.com/0xDEADCA7/Bitrix-UI-Compose"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/de-android-dark.png"><img alt="Android-Version" src="docs/de-android.png" height="48"></picture></a>
+
 <a href="README.md">English</a> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a> &nbsp;·&nbsp; <strong>Deutsch</strong>
 
 </div>
