@@ -128,6 +128,11 @@ fn capacity(area: Rect, s: Skin) -> usize {
     (((area.width() + gap) / (s.m.bar.max(1.) + gap)).floor() as usize).max(1)
 }
 
+// The product can exceed usize on wasm32 even when the sample buffer fits.
+fn boundary(i: usize, samples: usize, count: usize) -> usize {
+    (i as u64 * samples as u64 / count as u64) as usize
+}
+
 fn bars(
     area: Rect,
     s: Skin,
@@ -143,8 +148,8 @@ fn bars(
     // A whole width keeps every bar equally thick after rounding to pixels.
     let width = (stride - gap).round().max(1.);
     for i in 0..count {
-        let start = i * samples.len() / count;
-        let end = ((i + 1) * samples.len() / count).max(start + 1);
+        let start = boundary(i, samples.len(), count);
+        let end = boundary(i + 1, samples.len(), count).max(start + 1);
         let peak = samples[start..end]
             .iter()
             .map(|v| fraction(v.abs()))
@@ -238,6 +243,14 @@ impl Widget for LevelMeter {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn final_bar_covers_the_tail_of_a_long_recording() {
+        let count = 200;
+        let samples = 22_000_000;
+        assert_eq!(super::boundary(count - 1, samples, count), 21_890_000);
+        assert_eq!(super::boundary(count, samples, count), samples);
+    }
+
     #[test]
     fn peak_expires_without_extending_on_quiet_samples() {
         let mut peak = super::Peak::default();

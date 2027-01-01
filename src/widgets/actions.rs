@@ -4,9 +4,14 @@ use super::{
 };
 use crate::{focus, fraction, paint::focus_rect, text};
 use egui::{
-    Align2, CursorIcon, Id, Key, Rect, Response, Role, Sense, Ui, Widget, WidgetInfo, vec2,
+    Align2, CursorIcon, Event, Id, Key, PointerButton, Rect, Response, Role, Sense, Ui, Widget,
+    WidgetInfo, vec2,
 };
-use std::{fmt::Debug, hash::Hash, time::Duration};
+use std::{
+    fmt::Debug,
+    hash::{DefaultHasher, Hash, Hasher},
+    time::Duration,
+};
 
 /// Check Response::changed for completion. A normal click is not confirmation.
 #[must_use]
@@ -30,33 +35,89 @@ impl<'a> HoldButton<'a> {
         self
     }
 }
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, PartialEq)]
+enum Source {
+    Pointer,
+    Key(Key),
+}
+
+#[derive(Clone, Copy)]
 struct Hold {
-    start: Option<f64>,
+    source: Source,
+    start: f64,
     fired: bool,
-    cancelled: bool,
 }
 
 impl Hold {
-    fn update(&mut self, down: bool, inside: bool, now: f64, seconds: f64) -> (f32, bool) {
-        if !down {
-            *self = Self::default();
-            return (0., false);
+    // A frame may contain both a release and a new press, or an entire trip outside
+    // the button. Only a fresh press can start a hold after cancellation.
+    fn read(ui: &Ui, r: &Response, now: f64) -> Option<Self> {
+        if !r.enabled() {
+            return None;
         }
-        self.cancelled |= !inside;
-        if self.cancelled {
-            return (0., false);
-        }
-        let elapsed = now - *self.start.get_or_insert(now);
-        let complete = elapsed >= seconds;
-        let trigger = complete && !self.fired;
-        self.fired |= complete;
-        let part = if complete {
-            1.
-        } else {
-            fraction((elapsed / seconds) as f32)
+        let mut held = ui.data(|d| d.get_temp::<Hold>(r.id));
+        let focused = r.has_focus();
+        let bounds = ui
+            .ctx()
+            .layer_transform_to_global(r.layer_id)
+            .map_or(r.interact_rect, |transform| transform * r.interact_rect);
+        let start = |source| {
+            Some(Self {
+                source,
+                start: now,
+                fired: false,
+            })
         };
-        (part, trigger)
+        ui.input(|input| {
+            if !input.focused {
+                return None;
+            }
+            for event in &input.events {
+                let source = held.map(|h| h.source);
+                match *event {
+                    Event::WindowFocused(false) => held = None,
+                    Event::PointerButton {
+                        button: PointerButton::Primary,
+                        pressed,
+                        pos,
+                        ..
+                    } => {
+                        if pressed && r.is_pointer_button_down_on() && bounds.contains(pos) {
+                            held = start(Source::Pointer);
+                        } else if source == Some(Source::Pointer) {
+                            held = None;
+                        }
+                    }
+                    Event::PointerMoved(pos)
+                        if !bounds.contains(pos) && source == Some(Source::Pointer) =>
+                    {
+                        held = None
+                    }
+                    Event::PointerGone if source == Some(Source::Pointer) => held = None,
+                    Event::Key {
+                        key: key @ (Key::Space | Key::Enter),
+                        pressed,
+                        repeat: false,
+                        ..
+                    } => {
+                        if pressed && focused {
+                            held = start(Source::Key(key));
+                        } else if source == Some(Source::Key(key)) {
+                            held = None;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            held.filter(|h| match h.source {
+                Source::Pointer => {
+                    r.is_pointer_button_down_on()
+                        && r.contains_pointer()
+                        && input.pointer.primary_down()
+                }
+                Source::Key(key) => focused && input.key_down(key),
+            })
+        })
     }
 }
 
@@ -66,24 +127,24 @@ impl Widget for HoldButton<'_> {
         let area = s.area(ui, s.t.height);
         let id = ui.make_persistent_id(("hold", self.key));
         let mut r = drag(ui, area, id);
-        // Confirmation is often destructive, so a context click must not count.
-        let pointer = r.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_down());
-        let keyboard =
-            r.has_focus() && ui.input(|i| i.key_down(Key::Space) || i.key_down(Key::Enter));
-        let inside = keyboard || r.contains_pointer();
-        let down = ui.is_enabled() && ui.input(|i| i.focused) && (pointer || keyboard);
         let now = ui.input(|i| i.time);
-        let (part, fired, pending) = ui.data_mut(|d| {
-            let state = d.get_temp_mut_or_default::<Hold>(id);
-            let (part, fired) = state.update(down, inside, now, self.hold.as_secs_f64());
-            (
-                part,
-                fired,
-                state.start.filter(|_| !state.cancelled && !state.fired),
-            )
-        });
-        if fired {
-            r.mark_changed();
+        let mut part = 0.;
+        let mut pending = None;
+        if let Some(mut hold) = Hold::read(ui, &r, now) {
+            let elapsed = now - hold.start;
+            if elapsed >= self.hold.as_secs_f64() {
+                if !hold.fired {
+                    r.mark_changed();
+                    hold.fired = true;
+                }
+                part = 1.;
+            } else {
+                part = fraction((elapsed / self.hold.as_secs_f64()) as f32);
+                pending = Some(hold.start);
+            }
+            ui.data_mut(|d| d.insert_temp(id, hold));
+        } else {
+            ui.data_mut(|d| d.remove::<Hold>(id));
         }
         r.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), self.label));
         let fill = s.t.surface.lerp_to_gamma(s.t.ink, s.feedback(ui, &r));
@@ -121,6 +182,8 @@ impl Widget for HoldButton<'_> {
 
 /// Drag a row to a new place or move it with the up/down arrows. The held row follows the
 /// pointer and the others give way. Items change order on release, without cloning.
+/// Changing the list of labels during a drag cancels the gesture. If records with identical
+/// labels can replace one another, include the queue revision in the list key.
 #[must_use]
 pub struct ReorderList<'a, T> {
     key: Id,
@@ -150,18 +213,46 @@ struct Held {
 }
 impl Held {
     /// `step` is the distance between the tops of neighboring rows.
-    fn track(
+    fn track<T: AsRef<str>>(
         ui: &Ui,
         r: &Response,
         list: Rect,
         from: usize,
-        count: usize,
+        items: &[T],
         step: f32,
     ) -> Option<Self> {
-        let primary = egui::PointerButton::Primary;
-        if !ui.is_enabled() || !(r.dragged_by(primary) || r.drag_stopped_by(primary)) {
+        let primary = PointerButton::Primary;
+        // The primary pointer can hold only one row, even across multiple lists.
+        let key = Id::unique("bitrix_ui.drag_order");
+        if !ui.is_enabled() || !(r.is_pointer_button_down_on() || r.drag_stopped_by(primary)) {
+            if r.clicked_by(primary) {
+                ui.data_mut(|d| d.remove::<u64>(key));
+            }
             return None;
         }
+        // Rows are identified by position. Discard a drag if the host changed the
+        // queue since the initial press, even if the new list is the same length.
+        let mut hash = DefaultHasher::new();
+        r.id.hash(&mut hash);
+        for item in items {
+            item.as_ref().hash(&mut hash);
+        }
+        let order = hash.finish();
+        let pressed = ui.input(|i| i.pointer.primary_pressed());
+        let unchanged = ui.data_mut(|d| {
+            if pressed {
+                d.insert_temp(key, order);
+            }
+            let same = d.get_temp::<u64>(key) == Some(order);
+            if !same || r.drag_stopped() {
+                d.remove::<u64>(key);
+            }
+            same
+        });
+        if !unchanged || !(r.dragged_by(primary) || r.drag_stopped_by(primary)) {
+            return None;
+        }
+        let count = items.len();
         let (now, origin) = ui.input(|i| (i.pointer.interact_pos(), i.pointer.press_origin()));
         let now = now?;
         let to = (((now.y - list.top()) / step) as usize).min(count - 1);
@@ -248,7 +339,7 @@ impl<T: AsRef<str>> Widget for ReorderList<'_, T> {
             if let Some(to) = keyboard_move(ui, &r, i, count) {
                 movement = Some((i, to));
             }
-            if let Some(row) = Held::track(ui, &r, area, i, count, step) {
+            if let Some(row) = Held::track(ui, &r, area, i, self.items, step) {
                 if r.drag_stopped() {
                     movement = Some((i, row.to));
                 }

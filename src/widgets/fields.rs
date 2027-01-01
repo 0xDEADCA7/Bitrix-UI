@@ -196,8 +196,12 @@ impl Widget for Search<'_> {
         );
         let mut inner = r.shrink2(vec2(side, 1.0));
         inner.min.x -= side * SEARCH_OVERLAP;
+        if !ui.is_enabled() {
+            ui.memory_mut(|m| m.surrender_focus(id));
+        }
         let editor = egui::TextEdit::singleline(self.value)
             .id(id)
+            .interactive(ui.is_enabled())
             .font(egui::FontId::new(
                 t.font_size,
                 crate::Theme::current(ui.ctx()).family,

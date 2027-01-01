@@ -97,6 +97,10 @@ impl DropdownStyle {
         let t = Tokens::current(ui);
         let button = hit(ui, ("dropdown", key), r, label, true);
         let popup = Popup::from_toggle_button_response(&button);
+        // A popup lives on a separate layer and does not inherit the owner's disabled state.
+        if !button.enabled() {
+            Popup::close_id(ui.ctx(), popup.get_id());
+        }
         let mut open = popup.is_open();
         // A screen reader does not press a combo box, it asks to expand or to collapse it.
         let action = if open {
@@ -104,7 +108,7 @@ impl DropdownStyle {
         } else {
             Action::Expand
         };
-        if ui.input(|i| i.has_accesskit_action_request(button.id, action)) {
+        if button.enabled() && ui.input(|i| i.has_accesskit_action_request(button.id, action)) {
             Popup::toggle_id(ui.ctx(), popup.get_id());
             open = !open;
         }
@@ -112,11 +116,13 @@ impl DropdownStyle {
             node.set_role(egui::accesskit::Role::ComboBox);
             node.set_value(*current);
             node.set_expanded(open);
-            node.add_action(if open {
-                Action::Collapse
-            } else {
-                Action::Expand
-            });
+            if button.enabled() {
+                node.add_action(if open {
+                    Action::Collapse
+                } else {
+                    Action::Expand
+                });
+            }
         });
         let mut next = *selected;
         plate(ui, &button, self.radius, self.fill.unwrap_or(t.surface));
@@ -153,6 +159,9 @@ impl DropdownStyle {
             vec2(half, 0.0),
             Stroke::new(ARROW_STROKE, t.ink),
         );
+        if !button.enabled() {
+            return false;
+        }
         popup
             .frame(self.popup_frame(t))
             .width(r.width())

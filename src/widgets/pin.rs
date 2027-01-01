@@ -84,6 +84,7 @@ pub struct KeypadResponse {
     pub response: Response,
     pub action: Option<KeypadAction>,
     focused: bool,
+    lost_focus: bool,
     pointer: bool,
 }
 
@@ -137,6 +138,7 @@ impl<'a> NumericKeypad<'a> {
             response: ui.interact(area, id, egui::Sense::hover()),
             action: None,
             focused: false,
+            lost_focus: false,
             pointer: false,
         };
         if !area.is_positive() {
@@ -208,6 +210,7 @@ impl<'a> NumericKeypad<'a> {
                 out.pointer = response.clicked_by(PointerButton::Primary);
             }
             out.focused |= response.has_focus();
+            out.lost_focus |= response.lost_focus();
             out.response = out.response.union(response);
         }
         out
@@ -287,12 +290,14 @@ impl<'a> PinInput<'a> {
         response.widget_info(|| WidgetInfo::labeled(Role::TextInput, enabled, self.label));
         let mut action = None;
         let mut key_focused = false;
+        let mut key_lost_focus = false;
         if let Some((pad, r)) = keypad {
             let keys = pad.draw(ui, r);
             if keys.pointer && enabled {
                 response.request_focus();
             }
             key_focused = keys.focused;
+            key_lost_focus = keys.lost_focus;
             action = keys.action;
             response = response.union(keys.response);
         }
@@ -300,7 +305,7 @@ impl<'a> PinInput<'a> {
         // egui releases focus on Escape before widgets handle the event.
         let cancelled = action == Some(KeypadAction::Cancel)
             || (enabled
-                && (focused || response.lost_focus())
+                && (focused || response.lost_focus() || key_lost_focus)
                 && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape)));
         let count = self.style.count.clamp(1, MAX_DIGITS);
         let mut inserted = false;

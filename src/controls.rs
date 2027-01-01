@@ -239,6 +239,10 @@ impl Control {
         if !self.enabled {
             child.disable();
         }
+        // TextEdit processes input before it gives up last frame's focus.
+        if !child.is_enabled() {
+            child.memory_mut(|m| m.surrender_focus(id));
+        }
         child.set_clip_rect(r.intersect(ui.clip_rect()));
         // egui derives the hint from this color, which otherwise follows the system theme.
         child.visuals_mut().override_text_color = Some(tokens.muted);
@@ -250,6 +254,7 @@ impl Control {
         );
         let editor = egui::TextEdit::singleline(value)
             .id(id)
+            .interactive(child.is_enabled())
             .password(password)
             .hint_text(hint.to_owned())
             .font(FontId::new(
