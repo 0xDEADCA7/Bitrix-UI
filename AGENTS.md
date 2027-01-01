@@ -14,7 +14,11 @@ Before any work on the interface, read [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) and 
 - Add a new component by following [section 9](DESIGN_SYSTEM.md#9-how-to-add-a-component).
 - Do not change the look and behavior of old components. Only extend the public API.
 - Code must be easy to read. Do not use `unsafe`, unnamed numbers or `allow` instead of a fix.
-- Prove a speedup with measurements before and after, by the rules in [OPTIMIZATION.md](OPTIMIZATION.md).
+- Prove a speedup with measurements before and after:
+  - Run `cargo bench --bench widgets --locked > run.csv` on the parent commit and on the change, on the same machine.
+  - Compare the medians. A difference within the larger IQR of the two is noise.
+  - Revert the change if any metric gets worse by more than 5%.
+  - Save both runs in [benches/results](benches/results).
 - Project structure: [ARCHITECTURE.md](ARCHITECTURE.md), workflow: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```sh
