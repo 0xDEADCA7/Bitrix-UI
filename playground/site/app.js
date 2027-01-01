@@ -147,15 +147,15 @@ const groups = {
   Sharing: [
     ['pin-pad','PIN pad',[
       ...pinOptions(),...keyOptions(),range('spacing','Field to keypad',80,8,80),
-      flag('error','Show error',false),word('title','Title','Введите PIN-код'),
-      word('hint','Hint','Его знает отправитель'),word('cancel','Cancel label','Отмена')],
+      flag('error','Show error',false),word('title','Title','Enter the PIN code'),
+      word('hint','Hint','The sender knows it'),word('cancel','Cancel label','Cancel')],
       p => `// Keep pin: String in your application state.
 let result = PinPad::new("code", &mut pin)
     .labels(PinLabels { title: ${str(p.title)}, hint: ${str(p.hint)}, cancel: ${str(p.cancel)}, ..Default::default() })
     .input_style(${pinStyle(p)})
     .keypad_style(${keypadStyle(p)})
     .spacing(${f(p.spacing)}).busy(${p.busy})
-    .error(${p.error?'Some("Неверный PIN-код")':'None'})
+    .error(${p.error?'Some("Wrong PIN code")':'None'})
     .show(ui);
 ${pinResult}`],
     ['pin-input','PIN input',pinOptions(),

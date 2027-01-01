@@ -18,7 +18,7 @@ impl<'a> Waveform<'a> {
             key: Id::unique(key),
             samples,
             progress,
-            label: "Дорожка",
+            label: "Track",
             style: WidgetStyle::default(),
         }
     }

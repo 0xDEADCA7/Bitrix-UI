@@ -35,11 +35,11 @@ pub struct PinLabels<'a> {
 impl Default for PinLabels<'_> {
     fn default() -> Self {
         Self {
-            title: "Введите PIN-код",
-            hint: "Его знает отправитель",
-            busy: "Проверяем",
-            cancel: "Отмена",
-            backspace: "Стереть",
+            title: "Enter the PIN code",
+            hint: "The sender knows it",
+            busy: "Checking",
+            cancel: "Cancel",
+            backspace: "Delete",
         }
     }
 }

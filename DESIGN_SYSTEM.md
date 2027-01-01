@@ -992,7 +992,7 @@ fn share(ui: &egui::Ui, cached: &mut Option<Qr>, link: &str) {
 | Double-click the header | Maximize or restore, without full-screen mode |
 | Move the window to the screen edge | The system snaps it, the frame does not interfere |
 
-A maximized or full-screen window has no corner radius, outline or resize zones. A full-screen window cannot be moved by the header. `.resizable(false)` removes the "Maximize" button and the zones at the edges, as in Bitrix Shift itself. In that case, turn off resizing in `ViewportBuilder` too. The default button labels are in Russian, change them with `.labels([...])`: minimize, maximize, restore, close.
+A maximized or full-screen window has no corner radius, outline or resize zones. A full-screen window cannot be moved by the header. `.resizable(false)` removes the "Maximize" button and the zones at the edges, as in Bitrix Shift itself. In that case, turn off resizing in `ViewportBuilder` too. The button labels are in English by default, change them with `.labels([...])`: minimize, maximize, restore, close.
 
 `show_with_header(ui, |header, ui| ...)` gives the app the space in the header between the mark and the window buttons instead of the title. This is the place for `TabVariant::Plain` tabs, and an `icon_button` of 36 × 36, such as "Settings", can stand at the right edge. Empty places in the header still move the window.
 
@@ -1070,7 +1070,7 @@ fn root(ui: &mut Ui, page: &mut usize) {
 3. Get the style in one line, `let s = self.style.resolve(ui)`. Then use `s.t` (tokens), `s.m` (metrics), `s.animate(...)`, `s.feedback(...)`.
 4. If the value you need does not exist, add a field to `Metrics` with a meaningful name. Do not add fields to the public `Theme`, `Motion` and `Tokens`: apps that create them in full will break. Unnamed numbers in component code are forbidden, except for the coordinates of a drawing on its own grid: icons, portraits, transfer screens.
 5. Handle hover, press, focus and the disabled state. Only the primary mouse button changes a value. Use `drag`, `pointer` and `adjust` from `src/widgets/visual.rs`. The `focus` ring, the `chevron` arrow and the waiting rhythm `Pulse` are in `src/paint.rs`, do not write your own.
-6. Describe the component for a screen reader with `widget_info`. The app passes the name, the fallback name is written in Russian.
+6. Describe the component for a screen reader with `widget_info`. The app passes the name, the fallback name is written in English.
 7. Request a repaint only during an animation or for the moment when a timer fires. With `Motion::OFF`, show the final state right away.
 8. Check the edge cases: empty data, `NaN`, zero width, values out of range.
 9. Add a behavior test to `tests/`, an example to `examples/demo/gallery.rs` and a section to this document: sizes, states, when to use it, an example, allowed values.

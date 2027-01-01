@@ -26,7 +26,7 @@ impl<'a> Knob<'a> {
             key: Id::unique(key),
             value,
             range,
-            label: "Значение",
+            label: "Value",
             style: WidgetStyle::default(),
         }
     }
@@ -143,7 +143,7 @@ impl<'a> RangeSlider<'a> {
             key: Id::unique(key),
             values,
             range,
-            labels: ["Начало", "Конец"],
+            labels: ["Start", "End"],
             style: WidgetStyle::default(),
         }
     }

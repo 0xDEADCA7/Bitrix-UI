@@ -162,7 +162,7 @@ impl<'a> Search<'a> {
             key: Id::unique(key),
             value,
             hint,
-            clear: "Очистить поиск",
+            clear: "Clear search",
             width: None,
         }
     }

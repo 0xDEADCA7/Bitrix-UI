@@ -176,7 +176,7 @@ impl<'a> Pagination<'a> {
             key: Id::unique(key),
             page,
             total,
-            labels: ["Назад", "Вперёд"],
+            labels: ["Previous page", "Next page"],
         }
     }
     pub fn labels(mut self, prev: &'a str, next: &'a str) -> Self {

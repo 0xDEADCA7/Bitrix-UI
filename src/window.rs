@@ -17,7 +17,7 @@ impl<'a> WindowFrame<'a> {
         Self {
             title,
             style: FrameStyle::default(),
-            labels: ["Свернуть", "Развернуть", "Восстановить", "Закрыть"],
+            labels: ["Minimize", "Maximize", "Restore", "Close"],
             resizable: true,
         }
     }

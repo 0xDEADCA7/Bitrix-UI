@@ -693,7 +693,7 @@ impl Demo {
                         match action {
                             KeypadAction::Cancel => labels.cancel,
                             KeypadAction::Backspace => labels.backspace,
-                            KeypadAction::Digit(_) => "Цифра",
+                            KeypadAction::Digit(_) => "Digit",
                         },
                     );
                 }
@@ -708,7 +708,7 @@ impl Demo {
                 let title = self.get("title");
                 let hint = self.get("hint");
                 let cancel = self.get("cancel");
-                let error = self.on("error").then_some("Неверный PIN-код");
+                let error = self.on("error").then_some("Wrong PIN code");
                 let spacing = self.num("spacing");
                 PinPad::new("code", &mut self.pin)
                     .labels(PinLabels {
@@ -734,9 +734,9 @@ impl Demo {
         if result.cancelled {
             self.pin.clear();
             self.ctx.request_repaint();
-            self.report("event", "Ввод отменён");
+            self.report("event", "Input canceled");
         } else if result.completed {
-            self.report("event", "Код введён");
+            self.report("event", "Code entered");
         } else if result.response.changed() {
             self.report("event", "");
         }
