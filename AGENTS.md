@@ -1,21 +1,21 @@
-# Инструкция для ИИ-агентов
+# Instructions for AI agents
 
-Перед любой работой с интерфейсом прочитайте [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) и соблюдайте его точно. Там токены, размеры и состояния компонентов, допустимые значения, рамка окна и список проверок.
+Before any work on the interface, read [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) and follow it exactly. It has the tokens, component sizes and states, allowed values, the window frame and a checklist.
 
-## Приложение на этой библиотеке
+## An app built with this library
 
-- Собирайте экраны из готовых компонентов со стилем по умолчанию.
-- Размеры, цвета, отступы и длительности меняйте только в пределах столбца «Допустимо».
-- Данные передаёт приложение, раскладка свободная, ориентир — [Bitrix Shift](https://github.com/0xDEADCA7/Bitrix-Shift).
-- Подключение и примеры: [GUIDE.md](GUIDE.md).
+- Build screens from ready components with the default style.
+- Change sizes, colors, spacing and durations only within the "Allowed" column.
+- The app passes the data, the layout is free, use [Bitrix Shift](https://github.com/0xDEADCA7/Bitrix-Shift) as a guide.
+- Setup and examples: [GUIDE.md](GUIDE.md).
 
-## Изменение самой библиотеки
+## A change in the library itself
 
-- Новый компонент добавляйте по [разделу 9](DESIGN_SYSTEM.md#9-как-добавить-компонент).
-- Внешний вид и поведение старых компонентов не меняйте. Публичный API только расширяйте.
-- Код должен легко читаться. Не используйте `unsafe`, числа без имени и `allow` вместо исправления.
-- Ускорение подтверждайте замером до и после по правилам из [OPTIMIZATION.md](OPTIMIZATION.md).
-- Устройство проекта: [ARCHITECTURE.md](ARCHITECTURE.md), порядок работы: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Add a new component by following [section 9](DESIGN_SYSTEM.md#9-how-to-add-a-component).
+- Do not change the look and behavior of old components. Only extend the public API.
+- Code must be easy to read. Do not use `unsafe`, unnamed numbers or `allow` instead of a fix.
+- Prove a speedup with measurements before and after, by the rules in [OPTIMIZATION.md](OPTIMIZATION.md).
+- Project structure: [ARCHITECTURE.md](ARCHITECTURE.md), workflow: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```sh
 cargo fmt --check

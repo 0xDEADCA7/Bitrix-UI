@@ -13,7 +13,7 @@
 [![egui 0.38](https://img.shields.io/badge/egui-0.38-444)](https://github.com/emilk/egui)
 [![GPLv3](https://img.shields.io/badge/license-GPLv3-444)](LICENSE)
 
-<a href="https://0xdeadca7.github.io/Bitrix-UI/">Playground</a> &nbsp;·&nbsp; <a href="GUIDE.md">Anleitung</a> &nbsp;·&nbsp; <a href="DESIGN_SYSTEM.md">Designsystem (Russisch)</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architektur</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Mitwirken</a>
+<a href="https://0xdeadca7.github.io/Bitrix-UI/">Playground</a> &nbsp;·&nbsp; <a href="GUIDE.md">Anleitung</a> &nbsp;·&nbsp; <a href="DESIGN_SYSTEM.md">Designsystem (Englisch)</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architektur</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Mitwirken</a>
 
 <a href="README.md">English</a> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a> &nbsp;·&nbsp; <strong>Deutsch</strong>
 
@@ -47,7 +47,7 @@ Diese Komponenten belegen ihren Platz im egui-Layout selbst. Ein Bildschirm best
 | Fortschritt und Meldungen | `TileProgress`, `Stepper`, `LoadingCard`, `ToastStack` |
 | Fenster | `WindowFrame`, `TabVariant::Plain` |
 
-Sie lassen sich im [Playground](https://0xdeadca7.github.io/Bitrix-UI/#waveform) oder mit `cargo run --example demo` ausprobieren. Den Fensterrahmen zeigt nur die Desktop-Demo. [Rust-Beispiele](GUIDE.md#12-replace-the-system-window-frame) · [Größen, Zustände und zulässige Werte, auf Russisch](DESIGN_SYSTEM.md)
+Sie lassen sich im [Playground](https://0xdeadca7.github.io/Bitrix-UI/#waveform) oder mit `cargo run --example demo` ausprobieren. Den Fensterrahmen zeigt nur die Desktop-Demo. [Rust-Beispiele](GUIDE.md#12-replace-the-system-window-frame) · [Größen, Zustände und zulässige Werte, auf Englisch](DESIGN_SYSTEM.md)
 
 ## Erweiterte Komponenten
 

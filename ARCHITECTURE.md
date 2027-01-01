@@ -49,7 +49,7 @@ See the [design notes and references in Russian](DESIGN.ru.md) for the reasoning
 | [src/window.rs](src/window.rs) | Optional native window frame |
 | [Cargo.toml](Cargo.toml) | egui, QR encoder and bundled Geist font. On Windows also winit, already a part of eframe, for the window shadow |
 | [GUIDE.md](GUIDE.md) | Integration guide, compiled as documentation tests |
-| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), [AGENTS.md](AGENTS.md) | Exact style rules for AI agents, in Russian. Tables are checked against the code |
+| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), [AGENTS.md](AGENTS.md) | Exact style rules for AI agents. Tables are checked against the code |
 | [playground](playground/README.md) | Browser page built from the library with WebAssembly |
 
 ### Layers

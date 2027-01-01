@@ -13,7 +13,7 @@
 [![egui 0.38](https://img.shields.io/badge/egui-0.38-444)](https://github.com/emilk/egui)
 [![GPLv3](https://img.shields.io/badge/license-GPLv3-444)](LICENSE)
 
-<a href="https://0xdeadca7.github.io/Bitrix-UI/">Демо</a> &nbsp;·&nbsp; <a href="GUIDE.md">Руководство</a> &nbsp;·&nbsp; <a href="DESIGN_SYSTEM.md">Дизайн-система</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Архитектура</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Участие</a>
+<a href="https://0xdeadca7.github.io/Bitrix-UI/">Демо</a> &nbsp;·&nbsp; <a href="GUIDE.md">Руководство</a> &nbsp;·&nbsp; <a href="DESIGN_SYSTEM.md">Дизайн-система (на английском)</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Архитектура</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Участие</a>
 
 <a href="README.md">English</a> &nbsp;·&nbsp; <strong>Русский</strong> &nbsp;·&nbsp; <a href="README.de.md">Deutsch</a>
 
@@ -57,7 +57,7 @@ Bitrix UI — набор компонентов, на котором постр�
 | Прогресс и сообщения | `TileProgress`, `Stepper`, `LoadingCard`, `ToastStack` |
 | Окно | `WindowFrame`, `TabVariant::Plain` |
 
-Попробовать их можно в [браузерном демо](https://0xdeadca7.github.io/Bitrix-UI/#waveform) или командой `cargo run --example demo`. Рамка окна есть только в демо для компьютера. [Примеры на Rust](GUIDE.md#12-replace-the-system-window-frame) · [Размеры, состояния и допустимые значения](DESIGN_SYSTEM.md)
+Попробовать их можно в [браузерном демо](https://0xdeadca7.github.io/Bitrix-UI/#waveform) или командой `cargo run --example demo`. Рамка окна есть только в демо для компьютера. [Примеры на Rust](GUIDE.md#12-replace-the-system-window-frame) · [Размеры, состояния и допустимые значения, на английском](DESIGN_SYSTEM.md)
 
 ## Новые возможности
 

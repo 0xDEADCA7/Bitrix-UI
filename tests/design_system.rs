@@ -164,7 +164,7 @@ fn style_tables_match_defaults() {
         let cells = row(name);
         assert_eq!(cells[1], value, "{name}");
         // The default itself must be inside the documented range.
-        let range = cells[2].rsplit("или ").next().unwrap();
+        let range = cells[2].rsplit("or ").next().unwrap();
         let bounds = range
             .split_once('–')
             .and_then(|(low, high)| Some((low.parse::<f32>().ok()?, high.parse::<f32>().ok()?)));

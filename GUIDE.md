@@ -1,6 +1,6 @@
 # Integrating Bitrix UI
 
-[Overview](README.md) · [Design system, in Russian](DESIGN_SYSTEM.md) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
+[Overview](README.md) · [Design system](DESIGN_SYSTEM.md) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
 ## 1. Add the crate
 
@@ -428,7 +428,7 @@ fn album(ui: &mut egui::Ui, cover: Option<SizedTexture>, wave: &[f32], at: &mut 
 
 Names that a component announces by default are in Russian, as in Bitrix Shift. Replace them with `.label(...)`, `.labels(...)`, `.clear_label(...)` or `PinLabels` in another language.
 
-The other widgets of this group follow the same pattern: a stable key, borrowed data and an optional `WidgetStyle`. Charts have no text of their own, so pass a name for a screen reader with `.label(...)`: `Spectrum`, `Sparkline` and `ActivityGrid` stay unnamed without it. The [design system](DESIGN_SYSTEM.md) lists every widget with its sizes, states, allowed values and an example, in Russian.
+The other widgets of this group follow the same pattern: a stable key, borrowed data and an optional `WidgetStyle`. Charts have no text of their own, so pass a name for a screen reader with `.label(...)`: `Spectrum`, `Sparkline` and `ActivityGrid` stay unnamed without it. The [design system](DESIGN_SYSTEM.md) lists every widget with its sizes, states, allowed values and an example.
 
 ## PIN input and keypad
 

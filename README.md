@@ -13,7 +13,7 @@
 [![egui 0.38](https://img.shields.io/badge/egui-0.38-444)](https://github.com/emilk/egui)
 [![GPLv3](https://img.shields.io/badge/license-GPLv3-444)](LICENSE)
 
-<a href="https://0xdeadca7.github.io/Bitrix-UI/">Playground</a> &nbsp;·&nbsp; <a href="GUIDE.md">Guide</a> &nbsp;·&nbsp; <a href="DESIGN_SYSTEM.md">Design system (Russian)</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architecture</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contributing</a>
+<a href="https://0xdeadca7.github.io/Bitrix-UI/">Playground</a> &nbsp;·&nbsp; <a href="GUIDE.md">Guide</a> &nbsp;·&nbsp; <a href="DESIGN_SYSTEM.md">Design system</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architecture</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contributing</a>
 
 <strong>English</strong> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a> &nbsp;·&nbsp; <a href="README.de.md">Deutsch</a>
 
@@ -55,7 +55,7 @@ These widgets take their place in the egui layout, so a screen is a list of `ui.
 | Progress and messages | `TileProgress`, `Stepper`, `LoadingCard`, `ToastStack` |
 | Window | `WindowFrame`, `TabVariant::Plain` |
 
-Try them in the [playground](https://0xdeadca7.github.io/Bitrix-UI/#waveform) or with `cargo run --example demo`. The window frame is only in the desktop demo. [Rust examples](GUIDE.md#12-replace-the-system-window-frame) · [Sizes, states and allowed values, in Russian](DESIGN_SYSTEM.md)
+Try them in the [playground](https://0xdeadca7.github.io/Bitrix-UI/#waveform) or with `cargo run --example demo`. The window frame is only in the desktop demo. [Rust examples](GUIDE.md#12-replace-the-system-window-frame) · [Sizes, states and allowed values](DESIGN_SYSTEM.md)
 
 ## Extended controls
 
