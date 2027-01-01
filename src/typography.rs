@@ -64,7 +64,7 @@ impl Text<'_> {
     pub fn at_with(self, p: &Painter, pos: Pos2, align: Align2, layout: TextLayout) -> Rect {
         let (galley, color) = self.layout(p, align, layout);
         let r = align.anchor_size(pos, galley.size());
-        // При выравнивании строк galley отсчитывается от точки привязки.
+        // With row alignment, the galley is measured from the anchor point.
         p.galley(pos2(pos.x, r.top()), galley, color);
         r
     }

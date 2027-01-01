@@ -437,6 +437,6 @@ fn measured_text_takes_the_same_place_when_drawn() {
         assert_eq!(size, drawn.size());
         assert!(size.y > text("Длинная").measure(ui.painter()).y);
     });
-    // Замер сам ничего не рисует.
+    // Measuring draws nothing by itself.
     assert_eq!(letters(&output).len(), 1);
 }

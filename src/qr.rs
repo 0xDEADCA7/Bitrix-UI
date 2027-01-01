@@ -22,8 +22,8 @@ impl Qr {
     pub fn is_for(&self, link: &str) -> bool {
         self.link == link
     }
-    /// Соседние модули сливаются, скруглены только свободные углы. Глазки скруглены
-    /// ровно на модуль: при большем радиусе часть сканеров перестаёт находить код.
+    /// Neighboring modules merge, only free corners are rounded. The finder patterns are rounded
+    /// by exactly one module: with a larger radius some scanners no longer find the code.
     pub fn paint(&self, p: &Painter, plate: Rect) {
         if !plate.is_positive() {
             return;

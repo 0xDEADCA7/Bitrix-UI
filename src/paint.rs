@@ -8,7 +8,7 @@ pub(crate) const FRAME: Duration = Duration::from_millis(16);
 /// The same for shapes that only change their shade.
 pub(crate) const SLOW_FRAME: Duration = Duration::from_millis(33);
 
-/// Фон с откликом на наведение, нажатие и фокус с клавиатуры.
+/// A background that responds to hover, press and keyboard focus.
 pub fn plate(ui: &Ui, resp: &Response, radius: u8, fill: Color32) {
     let effects = Effects::current(ui.ctx());
     let t = effects.hover.toggle(

@@ -1,6 +1,6 @@
 use crate::{IconSet, Theme};
 use egui::{Color32, CornerRadius, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, vec2};
-// ------------------------------------------------------------------ иконки
+// ------------------------------------------------------------------- icons
 
 // Both subset fonts use U+E000 + this fixed index. Append new variants only.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -25,7 +25,7 @@ pub enum Icon {
     Lock,
 }
 
-/// Рисует иконку на сетке 24×24.
+/// Draws an icon on a 24×24 grid.
 pub fn icon(p: &Painter, i: Icon, center: Pos2, size: f32, color: Color32) {
     icon_with(p, IconSet::current(p.ctx()), i, center, size, color);
 }
@@ -62,7 +62,7 @@ pub fn icon_with(p: &Painter, set: IconSet, i: Icon, center: Pos2, size: f32, co
     };
     let line = |pts: &[(f32, f32)]| {
         let v: Vec<Pos2> = pts.iter().map(|&(x, y)| at(x, y)).collect();
-        // Скруглённые концы, как в макете.
+        // Rounded ends, as in the mock-up.
         for e in [v[0], v[v.len() - 1]] {
             p.circle_filled(e, stroke.width / 2.0, color);
         }
@@ -205,4 +205,4 @@ pub fn mark(p: &Painter, r: Rect) {
     p.rect_filled(dot, CornerRadius::same((2.0 * k) as u8), theme.background);
 }
 
-// ---------------------------------------------------------------- элементы
+// ---------------------------------------------------------------- elements

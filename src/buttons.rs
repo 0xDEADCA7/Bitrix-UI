@@ -140,7 +140,7 @@ pub fn icon_button_with_id(
     resp.on_hover_text(label)
 }
 
-/// Тонкая полоса у края, которая видна сразу: понятно, что ниже есть ещё.
+/// A thin bar at the edge, visible right away, so it is clear that there is more below.
 pub fn scroll_style(ui: &mut Ui) {
     let s = ui.style_mut();
     s.spacing.item_spacing = vec2(0.0, 0.0);
@@ -251,7 +251,7 @@ pub fn switch_in(
         style.knob_radius,
         tokens.muted.lerp_to_gamma(tokens.background, t),
     );
-    // Клавиша Tab может увести за край прокрутки.
+    // The Tab key can move focus beyond the edge of the scroll area.
     if resp.gained_focus() && !ui.clip_rect().contains_rect(r) {
         ui.scroll_to_rect(r.expand(SCROLL_MARGIN), None);
     }
@@ -259,7 +259,7 @@ pub fn switch_in(
     resp
 }
 
-/// Выбор одного из двух. `on` — выбран правый.
+/// A choice of one out of two. `on` means that the right one is selected.
 pub fn choice(
     ui: &Ui,
     right_center: Pos2,
@@ -316,7 +316,7 @@ pub fn choice(
             near,
         )
         .at(p, cell.center(), Align2::CENTER_CENTER);
-        // Клавиша Tab может увести за край прокрутки.
+        // The Tab key can move focus beyond the edge of the scroll area.
         if resp.gained_focus() && !ui.clip_rect().contains_rect(r) {
             ui.scroll_to_rect(r.expand(SCROLL_MARGIN), None);
         }

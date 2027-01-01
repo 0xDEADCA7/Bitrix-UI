@@ -55,12 +55,12 @@ pub fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect::from_min_size(pos2(x, y), vec2(w, h))
 }
 
-/// Большой квадрат, вокруг которого построен каждый экран.
+/// The large square that every screen is built around.
 pub fn square() -> Rect {
     rect(X, 56.0, FULL, FULL)
 }
 
-/// Значок приложения без внешних файлов.
+/// The app icon, without external files.
 pub fn app_icon(size: u32) -> egui::IconData {
     let k = size as f32 / 22.0;
     let cover = |x: f32, y: f32, cx: f32, cy: f32, half: f32, rad: f32| {

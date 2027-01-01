@@ -71,14 +71,14 @@ impl PinStyle {
     }
 }
 
-/// Экраны передачи не имеют ключа, поэтому узел для диктора отличает их место.
+/// Transfer screens have no key, so their place tells their screen reader nodes apart.
 fn announce(ui: &Ui, area: Rect, words: &str) {
     let id = ui.make_persistent_id(("transfer", area.min.x.to_bits(), area.min.y.to_bits()));
     ui.interact(area, id, Sense::hover())
         .widget_info(|| WidgetInfo::labeled(Role::Status, ui.is_enabled(), words));
 }
 
-/// Сколько плиток в стороне мозаики и просвет между ними.
+/// The number of tiles along a side of the mosaic and the gap between them.
 const TILES: usize = 12;
 fn panel(area: Rect) -> (Rect, f32) {
     let side = area.width().min(area.height()).max(0.0);
@@ -88,7 +88,7 @@ fn panel(area: Rect) -> (Rect, f32) {
     )
 }
 
-/// Порядок, в котором загораются плитки: сверху вниз, а край слегка рассыпан.
+/// The order in which tiles light up: from top to bottom, with a slightly scattered edge.
 static ORDER: std::sync::LazyLock<Vec<(usize, usize)>> = std::sync::LazyLock::new(|| {
     let mut all: Vec<_> = (0..TILES * TILES).map(|i| (i / TILES, i % TILES)).collect();
     let height = |&(row, col): &(usize, usize)| {
@@ -102,7 +102,7 @@ static ORDER: std::sync::LazyLock<Vec<(usize, usize)>> = std::sync::LazyLock::ne
     all
 });
 
-/// Квадрат из плиток белеет сверху вниз. Там, где плитка легла на цифры, они темнеют.
+/// A square of tiles turns white from top to bottom. Digits turn dark where a tile covers them.
 pub fn progress(ui: &Ui, part: f32) {
     progress_in(ui, "progress", square(), part)
 }
@@ -136,12 +136,12 @@ pub fn progress_in(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, area: R
         .layout(p, Align2::CENTER_CENTER, Default::default());
     let ink = Rect::from_center_size(r.center(), digits.size());
     let origin = ink.center_top();
-    // Края на целых точках, иначе просветы размываются.
+    // Edges are on whole points, otherwise the gaps get blurry.
     let edge = |i: usize| (i as f32 * (FULL + 2.0) / TILES as f32).round() * k;
     let place = |(row, col): (usize, usize)| {
         let (first, last) = (0, TILES - 1);
         let mut round = CornerRadius::same(7);
-        // Угловые плитки повторяют скругление всего квадрата.
+        // Corner tiles repeat the corner radius of the whole square.
         match (row, col) {
             (y, x) if y == first && x == first => round.nw = 28,
             (y, x) if y == first && x == last => round.ne = 28,
@@ -160,7 +160,7 @@ pub fn progress_in(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, area: R
         p.rect_filled(cell, round, tokens.surface);
     }
     p.galley(origin, digits.clone(), tokens.ink);
-    // Плитка вырастает из середины, поэтому между процентами тоже видно движение.
+    // A tile grows from its center, so motion is visible between percents too.
     const AT_ONCE: f32 = 3.0;
     let front = t * (ORDER.len() as f32 + AT_ONCE);
     for (n, &tile) in ORDER.iter().enumerate() {
@@ -172,7 +172,7 @@ pub fn progress_in(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, area: R
         let size = 0.3 + 0.7 * grown;
         let cell = Rect::from_center_size(cell.center(), cell.size() * size);
         p.rect_filled(cell, round * size, tokens.accent);
-        // Вместе с просветом: так тёмные цифры остаются цельными.
+        // Including the gap, so that the dark digits stay whole.
         let cover = if grown == 1.0 {
             cell.expand(gap / 2.0)
         } else {
@@ -185,7 +185,7 @@ pub fn progress_in(ui: &Ui, key: impl std::hash::Hash + std::fmt::Debug, area: R
     }
 }
 
-/// Ожидание: белый квадрат «дышит» радиусом скругления.
+/// Waiting: a white square "breathes" with its corner radius.
 pub fn waiting(ui: &Ui, label: &str) {
     waiting_in(ui, square(), label)
 }
