@@ -24,7 +24,7 @@ The [egui Widget contract](https://docs.rs/egui/latest/egui/widgets/trait.Widget
 | [collection](src/widgets/collection.rs), [table](src/widgets/table.rs) | Virtualized rows, typed columns, header interactions and feedback |
 | [directory](playground/src/directory.rs) | An application example with its own data, state and responsive layout |
 
-See the [design notes and references in Russian](DESIGN.ru.md) for the reasoning and the [integration guide](GUIDE.md#9-compose-native-egui-widgets) for tested examples.
+See the [design notes and references](DESIGN.md) for the reasoning and the [integration guide](GUIDE.md#9-compose-native-egui-widgets) for tested examples.
 
 ## How a frame works
 
