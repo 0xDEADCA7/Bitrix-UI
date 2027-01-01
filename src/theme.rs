@@ -147,12 +147,19 @@ struct Tween {
 }
 
 // Keep the previous value for reversals, but let egui reclaim old catalog rows.
-// Sweeping in batches avoids walking every tween on every frame and tolerates
-// short gaps between passes of different viewports.
+// Sweeping in batches avoids walking every tween on every frame. All windows share
+// the cache, so a window that has not been drawn since the last sweep keeps its tweens.
 #[derive(Default)]
 struct Tweens {
-    entries: egui::IdMap<(Tween, bool)>,
+    entries: egui::IdMap<Entry>,
+    drawn: egui::ViewportIdSet,
     passes: u8,
+}
+
+struct Entry {
+    tween: Tween,
+    window: egui::ViewportId,
+    used: bool,
 }
 
 impl egui::cache::CacheTrait for Tweens {
@@ -160,7 +167,10 @@ impl egui::cache::CacheTrait for Tweens {
         const SWEEP_INTERVAL: u8 = 32;
         self.passes += 1;
         if self.passes == SWEEP_INTERVAL {
-            self.entries.retain(|_, (_, used)| std::mem::take(used));
+            self.entries.retain(|_, entry| {
+                std::mem::take(&mut entry.used) || !self.drawn.contains(&entry.window)
+            });
+            self.drawn.clear();
             self.passes = 0;
         }
     }
@@ -194,6 +204,7 @@ impl Easing {
     /// Interpolate between arbitrary values. Reversals start at the visible value.
     pub fn animate(self, ctx: &Context, id: Id, target: f32, seconds: f32) -> f32 {
         let now = ctx.input(|i| i.time);
+        let window = ctx.viewport_id();
         let target = if target.is_finite() { target } else { 0.0 };
         let settled = Tween {
             from: target,
@@ -203,8 +214,14 @@ impl Easing {
         };
         let (value, active) = ctx.memory_mut(|m| {
             let cache = m.caches.cache::<Tweens>();
-            let (state, used) = cache.entries.entry(id).or_insert((settled, true));
-            *used = true;
+            cache.drawn.insert(window);
+            let entry = cache.entries.entry(id).or_insert(Entry {
+                tween: settled,
+                window,
+                used: true,
+            });
+            entry.used = true;
+            let state = &mut entry.tween;
             if !seconds.is_finite() || seconds <= 0.0 {
                 *state = settled;
                 return (target, false);
@@ -467,9 +484,35 @@ mod tests {
         assert!(entries() < 500);
         assert_eq!(Easing::Smooth.animate(&ctx, active, 1., 0.25), 0.);
         for _ in 0..100 {
-            let mut out = ctx.run_ui(Default::default(), |_| {});
+            let mut out = ctx.run_ui(Default::default(), |ui| {
+                Easing::Smooth.animate(ui.ctx(), active, 1., 0.25);
+            });
             out.textures_delta.clear();
         }
-        assert_eq!(entries(), 0);
+        assert_eq!(entries(), 1);
+    }
+
+    #[test]
+    fn quiet_window_keeps_its_tweens_while_another_one_is_drawn() {
+        let ctx = Context::default();
+        let animate = |window, name, target| {
+            let mut value = f32::NAN;
+            let mut input = egui::RawInput {
+                viewport_id: window,
+                ..Default::default()
+            };
+            input.viewports.insert(window, Default::default());
+            let mut out = ctx.run_ui(input, |ui| {
+                value = Easing::Smooth.animate(ui.ctx(), Id::unique(name), target, 0.25);
+            });
+            out.textures_delta.clear();
+            value
+        };
+        let quiet = egui::ViewportId::from_hash_of("quiet");
+        animate(quiet, "switch", 0.);
+        for _ in 0..200 {
+            animate(egui::ViewportId::ROOT, "spinner", 1.);
+        }
+        assert_eq!(animate(quiet, "switch", 1.), 0.);
     }
 }
