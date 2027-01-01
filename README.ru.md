@@ -15,6 +15,8 @@
 
 <a href="https://0xdeadca7.github.io/Bitrix-UI/">Демо</a> &nbsp;·&nbsp; <a href="GUIDE.md">Руководство</a> &nbsp;·&nbsp; <a href="DESIGN_SYSTEM.md">Дизайн-система (на английском)</a> &nbsp;·&nbsp; <a href="ARCHITECTURE.md">Архитектура</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Участие</a>
 
+<a href="https://github.com/0xDEADCA7/Bitrix-UI-Compose/blob/main/README.ru.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/ru-android-dark.png"><img alt="Версия для Android" src="docs/ru-android.png" height="48"></picture></a>
+
 <a href="README.md">English</a> &nbsp;·&nbsp; <strong>Русский</strong> &nbsp;·&nbsp; <a href="README.de.md">Deutsch</a>
 
 </div>
