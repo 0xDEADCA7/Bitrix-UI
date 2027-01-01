@@ -91,11 +91,17 @@ struct HostAnimations {
 }
 impl HostAnimations {
     fn follow(ctx: &Context, motion: Motion) {
-        let id = Id::unique("bitrix_ui.host_animations");
+        for theme in [egui::Theme::Light, egui::Theme::Dark] {
+            Self::follow_style(ctx, theme, motion);
+        }
+    }
+
+    fn follow_style(ctx: &Context, theme: egui::Theme, motion: Motion) {
+        let id = Id::unique(("bitrix_ui.host_animations", theme));
         let saved = ctx.data(|d| d.get_temp::<Self>(id));
         let next = match saved {
             None if motion.toggle <= 0.0 => {
-                let style = ctx.global_style();
+                let style = ctx.style_of(theme);
                 let host = Self {
                     time: style.animation_time,
                     scroll: style.scroll_animation,
@@ -112,7 +118,7 @@ impl HostAnimations {
             }
             _ => return,
         };
-        ctx.all_styles_mut(|style| {
+        ctx.style_mut_of(theme, |style| {
             style.animation_time = next.time;
             style.scroll_animation = next.scroll;
         });
@@ -130,6 +136,38 @@ pub fn transition(
     let target = if active { 1.0 } else { 0.0 };
     let t = ctx.animate_value_with_time(id, target, seconds.max(0.0));
     ease(t)
+}
+
+#[derive(Clone, Copy)]
+struct Tween {
+    from: f32,
+    to: f32,
+    start: f64,
+    end: f64,
+}
+
+// Keep the previous value for reversals, but let egui reclaim old catalog rows.
+// Sweeping in batches avoids walking every tween on every frame and tolerates
+// short gaps between passes of different viewports.
+#[derive(Default)]
+struct Tweens {
+    entries: egui::IdMap<(Tween, bool)>,
+    passes: u8,
+}
+
+impl egui::cache::CacheTrait for Tweens {
+    fn update(&mut self) {
+        const SWEEP_INTERVAL: u8 = 32;
+        self.passes += 1;
+        if self.passes == SWEEP_INTERVAL {
+            self.entries.retain(|_, (_, used)| std::mem::take(used));
+            self.passes = 0;
+        }
+    }
+
+    fn len(&self) -> usize {
+        self.entries.len()
+    }
 }
 
 /// Curves preserve endpoints and keep opacity and geometry in bounds.
@@ -155,13 +193,6 @@ impl Easing {
 
     /// Interpolate between arbitrary values. Reversals start at the visible value.
     pub fn animate(self, ctx: &Context, id: Id, target: f32, seconds: f32) -> f32 {
-        #[derive(Clone, Copy)]
-        struct Tween {
-            from: f32,
-            to: f32,
-            start: f64,
-            end: f64,
-        }
         let now = ctx.input(|i| i.time);
         let target = if target.is_finite() { target } else { 0.0 };
         let settled = Tween {
@@ -170,8 +201,10 @@ impl Easing {
             start: now,
             end: now,
         };
-        let (value, active) = ctx.data_mut(|d| {
-            let state = d.get_temp_mut_or_insert_with(id, || settled);
+        let (value, active) = ctx.memory_mut(|m| {
+            let cache = m.caches.cache::<Tweens>();
+            let (state, used) = cache.entries.entry(id).or_insert((settled, true));
+            *used = true;
             if !seconds.is_finite() || seconds <= 0.0 {
                 *state = settled;
                 return (target, false);
@@ -412,5 +445,31 @@ impl Default for FrameStyle {
             edge: 6.,
             corner: 16.,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tween_cache_evicts_disappearing_rows_but_remembers_visible_ones() {
+        let ctx = Context::default();
+        let active = Id::unique("active");
+        let entries = || ctx.memory_mut(|m| m.caches.cache::<Tweens>().entries.len());
+        for n in 0..500 {
+            let mut out = ctx.run_ui(Default::default(), |ui| {
+                Easing::Smooth.animate(ui.ctx(), active, 0., 0.25);
+                Easing::Smooth.animate(ui.ctx(), Id::unique(n), 1., 0.25);
+            });
+            out.textures_delta.clear();
+        }
+        assert!(entries() < 500);
+        assert_eq!(Easing::Smooth.animate(&ctx, active, 1., 0.25), 0.);
+        for _ in 0..100 {
+            let mut out = ctx.run_ui(Default::default(), |_| {});
+            out.textures_delta.clear();
+        }
+        assert_eq!(entries(), 0);
     }
 }

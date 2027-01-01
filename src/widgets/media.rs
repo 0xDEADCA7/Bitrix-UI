@@ -378,11 +378,11 @@ impl Widget for Filmstrip<'_> {
                 }
             });
         }
-        if chosen != before {
+        if ui.is_enabled() && chosen != *self.selected {
+            *self.selected = chosen;
             response.mark_changed();
             ui.ctx().request_repaint();
         }
-        *self.selected = chosen;
         response.widget_info(|| {
             let number = (chosen + 1) as f64;
             WidgetInfo::slider(ui.is_enabled(), number, self.label)

@@ -128,7 +128,7 @@ impl Widget for Stepper<'_> {
         let r = ui.interact(area, id, Sense::hover());
         r.widget_info(|| {
             let label = self.labels.get(self.current).copied().unwrap_or_default();
-            let place = (self.current + 1).min(self.labels.len());
+            let place = self.current.saturating_add(1).min(self.labels.len());
             let label = format!("{place}/{} {label}", self.labels.len());
             WidgetInfo::labeled(Role::Label, ui.is_enabled(), label)
         });
@@ -214,16 +214,22 @@ impl ToastStack {
         let s = self.style.resolve(ui);
         let now = ui.input(|i| i.time);
         self.entries.retain_mut(|notice| {
-            let age = (now - *notice.start.get_or_insert(now)).max(0.);
+            let age = (now - notice.start.unwrap_or(now)).max(0.);
             let remaining = notice.lifetime.as_secs_f64() - age;
             if remaining <= 0. {
                 return false;
             }
             let area = s.area(ui, s.t.height);
+            let visible = ui.is_rect_visible(area) && area.is_positive();
+            if visible {
+                notice.start.get_or_insert(now);
+            } else if notice.start.is_none() {
+                // Reserve its slot, but don't start or announce a toast that hasn't appeared.
+                return true;
+            }
             ui.interact(area, ui.auto_id_with("toast"), Sense::hover())
                 .widget_info(|| WidgetInfo::labeled(Role::Status, true, &notice.message));
             let anim = f64::from(s.seconds.max(0.));
-            let visible = ui.is_rect_visible(area);
             let delay = if visible && remaining > anim {
                 remaining - anim
             } else {

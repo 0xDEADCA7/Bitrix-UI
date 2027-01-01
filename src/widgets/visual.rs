@@ -100,7 +100,9 @@ pub(super) fn drag(ui: &Ui, area: Rect, id: Id) -> Response {
         response.surrender_focus();
         return response;
     }
-    if response.is_pointer_button_down_on() || response.clicked() {
+    if response.clicked()
+        || (response.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_down()))
+    {
         response.request_focus();
     }
     if response.gained_focus() && !ui.clip_rect().contains_rect(area) {

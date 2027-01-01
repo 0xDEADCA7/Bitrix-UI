@@ -38,9 +38,18 @@ impl<'a> Menu<'a> {
     }
 
     pub fn show(self, ui: &Ui, owner: &Response) -> Option<usize> {
+        let id = Popup::default_response_id(owner);
+        // Kind::Off uses a hover-only response even when its parent is enabled.
+        if !ui.is_enabled()
+            || !owner.enabled()
+            || !owner.sense.senses_click()
+            || self.items.is_empty()
+        {
+            Popup::close_id(ui.ctx(), id);
+            return None;
+        }
         let shortcut = owner.has_focus()
             && ui.input_mut(|input| input.consume_key(Modifiers::SHIFT, Key::F10));
-        let id = Popup::default_response_id(owner);
         if shortcut {
             Popup::open_id(ui.ctx(), id);
         }
